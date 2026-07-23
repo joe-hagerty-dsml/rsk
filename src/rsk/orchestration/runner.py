@@ -203,43 +203,68 @@ def _decorate_with_market(
         logger.info("market: wrote %s (%d asset-days)", path, len(exposure))
 
 
-def _decorate_with_loss(
+def _decorate_with_actuarial(
     impacts: dict[str, pd.DataFrame], registry: pd.DataFrame, out_dir: Path,
 ) -> None:
-    """Aggregate impact across hazards → loss distribution + actuarial metrics.
+    """Run the full actuarial chain over the impact/consequence/market outputs.
 
-    Writes ``<out>/loss/{asset_loss,portfolio_loss}.parquet`` and
-    ``<out>/metrics/{ep_curve,summary}.parquet``.
+    loss → dependence (copula-correlated portfolio) → metrics + capital (on the
+    correlated tail) → price-risk (registry) → reliability (consequence). Writes
+    ``<out>/{loss,metrics,dependence,capital,price_risk,reliability}/*.parquet``.
     """
+    from rsk.capital.pipeline import CapitalPipeline
+    from rsk.dependence.pipeline import DependencePipeline
     from rsk.loss.pipeline import LossPipeline
     from rsk.metrics.pipeline import MetricsPipeline
+    from rsk.price_risk.pipeline import PriceRiskPipeline
+    from rsk.reliability.pipeline import ReliabilityPipeline
+
+    def _concat(folder: str):
+        d = out_dir / folder
+        files = sorted(d.glob("*.parquet")) if d.exists() else []
+        return (pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+                if files else None)
+
+    def _write(folder: str, name: str, df):
+        d = out_dir / folder
+        d.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(d / f"{name}.parquet", index=False)
+
+    # price risk (registry only) + reliability (consequence) run regardless of impact
+    _write("price_risk", "asset_revenue_risk", PriceRiskPipeline().run(registry))
+    consequence = _concat("consequence")
+    if consequence is not None and not consequence.empty:
+        rel = ReliabilityPipeline().run(consequence)
+        _write("reliability", "daily", rel.daily)
+        _write("reliability", "summary", rel.summary)
 
     if not impacts:
-        logger.warning("loss: no impact frames; skipping")
+        logger.warning("actuarial: no impact frames; loss/metrics/capital skipped")
         return
     impact_all = pd.concat(impacts.values(), ignore_index=True)
+    market = _concat("market")
 
-    market_dir = out_dir / "market"
-    market_files = sorted(market_dir.glob("*.parquet")) if market_dir.exists() else []
-    market = (
-        pd.concat([pd.read_parquet(f) for f in market_files], ignore_index=True)
-        if market_files else None
-    )
+    loss = LossPipeline().run(impact_all, registry, market=market)
+    _write("loss", "asset_loss", loss.asset_loss)
+    _write("loss", "portfolio_loss", loss.portfolio_loss)
 
-    res = LossPipeline().run(impact_all, registry, market=market)
-    loss_dir = out_dir / "loss"
-    loss_dir.mkdir(parents=True, exist_ok=True)
-    res.asset_loss.to_parquet(loss_dir / "asset_loss.parquet", index=False)
-    res.portfolio_loss.to_parquet(loss_dir / "portfolio_loss.parquet", index=False)
+    # dependence → correlated portfolio drives the tail metrics + capital
+    dep = DependencePipeline().run(loss, registry)
+    _write("dependence", "correlated_portfolio_loss", dep.correlated_portfolio_loss)
+    _write("dependence", "tail_comparison", dep.tail_comparison)
+    samples = dep.portfolio_samples if dep.portfolio_samples.size else loss.portfolio_samples
 
-    metrics = MetricsPipeline().run(res.portfolio_samples)
-    metrics_dir = out_dir / "metrics"
-    metrics_dir.mkdir(parents=True, exist_ok=True)
-    metrics.ep_curve.to_parquet(metrics_dir / "ep_curve.parquet", index=False)
-    metrics.summary.to_parquet(metrics_dir / "summary.parquet", index=False)
+    metrics = MetricsPipeline().run(samples)
+    _write("metrics", "ep_curve", metrics.ep_curve)
+    _write("metrics", "summary", metrics.summary)
+
+    capital = CapitalPipeline().run(samples)
+    _write("capital", "summary", capital.summary)
+
     logger.info(
-        "loss+metrics: portfolio AAL $%.0f, PML250 $%.0f",
+        "actuarial: AAL $%.0f, PML250 $%.0f (corr), SCR $%.0f",
         metrics.values.get("AAL", 0.0), metrics.values.get("PML_250", 0.0),
+        capital.values.get("solvency_capital_requirement", 0.0),
     )
 
 
@@ -264,6 +289,13 @@ def _render_exposure_dashboard(out_dir: Path) -> None:
 
     exposure = _concat(out_dir / "market")
     consequence = _concat(out_dir / "consequence")
+
+    def _read(p: Path) -> pd.DataFrame:
+        return pd.read_parquet(p) if p.exists() else pd.DataFrame()
+
+    metrics_summary = _read(out_dir / "metrics" / "summary.parquet")
+    capital_summary = _read(out_dir / "capital" / "summary.parquet")
+    ep_curve = _read(out_dir / "metrics" / "ep_curve.parquet")
     try:
         from rsk.viz.exposure import exposure_report_html
 
@@ -271,6 +303,9 @@ def _render_exposure_dashboard(out_dir: Path) -> None:
             registry, impact,
             exposure=exposure if not exposure.empty else None,
             consequence=consequence if not consequence.empty else None,
+            ep_curve=ep_curve if not ep_curve.empty else None,
+            metrics_summary=metrics_summary if not metrics_summary.empty else None,
+            capital_summary=capital_summary if not capital_summary.empty else None,
         )
         path = assets_dir / "exposure.html"
         path.write_text(html)
@@ -325,7 +360,7 @@ def run_state(
     impacts = _decorate_with_impact(golds, registry, xref, out)
     _decorate_with_consequence(impacts, registry, out, adapter=adapter)
     _decorate_with_market(impacts, registry, out, iso=market_iso, start=start, end=end)
-    _decorate_with_loss(impacts, registry, out)
+    _decorate_with_actuarial(impacts, registry, out)
     if render:
         _render_exposure_dashboard(out)
     logger.info("rsk: done. outputs at %s", out.resolve())

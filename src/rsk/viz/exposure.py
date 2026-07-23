@@ -444,6 +444,51 @@ def _kpi_html(kpis: dict[str, str]) -> str:
     return f'<div class="kpis">{tiles}</div>'
 
 
+def ep_curve_chart(
+    ep_curve: pd.DataFrame, *, title: str | None = None, height: int = 380,
+) -> go.Figure:
+    """Exceedance-probability curve: portfolio loss vs return period (log-x)."""
+    if ep_curve is None or ep_curve.empty or "return_period" not in ep_curve:
+        return go.Figure(layout={"title": title or "EP curve (no data)"})
+    df = ep_curve.dropna(subset=["return_period"]).sort_values("return_period")
+    df = df[df["return_period"] >= 1.0]
+    fig = px.line(
+        df, x="return_period", y="loss_usd", log_x=True, markers=False,
+        labels={"return_period": "Return period (years)", "loss_usd": "Loss ($)"},
+        template=_TEMPLATE, height=height,
+    )
+    fig.update_traces(line_color="#c0392b")
+    fig.update_layout(title=title or "Exceedance-probability (loss) curve",
+                      margin=dict(l=0, r=0, t=50, b=0))
+    return fig
+
+
+def risk_metrics_table(
+    metrics_summary: pd.DataFrame | None,
+    capital_summary: pd.DataFrame | None = None,
+    *,
+    title: str | None = None,
+) -> go.Figure:
+    """Table of headline actuarial metrics (AAL, PML, VaR/TVaR, capital)."""
+    parts = []
+    for df, val_col in ((metrics_summary, "value_usd"), (capital_summary, "value_usd")):
+        if df is not None and not df.empty and val_col in df:
+            parts.append(df[["metric", val_col]].rename(columns={val_col: "value_usd"}))
+    if not parts:
+        return go.Figure(layout={"title": title or "Risk metrics (no data)"})
+    tbl = pd.concat(parts, ignore_index=True).drop_duplicates("metric")
+    values = [tbl["metric"], [f"${v:,.0f}" for v in tbl["value_usd"]]]
+    fig = go.Figure(data=[go.Table(
+        header=dict(values=["Metric", "Value"], fill_color="#2b3a55",
+                    font=dict(color="white"), align="left"),
+        cells=dict(values=values, align="left",
+                   fill_color=[["#f6f8fb", "#ffffff"] * len(tbl)]),
+    )])
+    fig.update_layout(title=title or "Actuarial risk metrics",
+                      margin=dict(l=0, r=0, t=50, b=0), height=60 + 26 * len(tbl))
+    return fig
+
+
 def _card(fig: go.Figure, *, first: bool, full: bool = False) -> str:
     cls = "card full" if full else "card"
     inner = figure_to_html(fig, include_plotlyjs=("cdn" if first else False),
@@ -458,6 +503,9 @@ def exposure_report_html(
     exposure: pd.DataFrame | None = None,
     consequence: pd.DataFrame | None = None,
     consequence_metric: str = "load_not_served_mw",
+    ep_curve: pd.DataFrame | None = None,
+    metrics_summary: pd.DataFrame | None = None,
+    capital_summary: pd.DataFrame | None = None,
     title: str = "Energy-asset exposure report",
     subtitle: str | None = None,
 ) -> str:
@@ -484,6 +532,13 @@ def exposure_report_html(
             consequence_time_series(consequence, metric=consequence_metric),
             first=False, full=True,
         ))
+    # actuarial panels
+    if ep_curve is not None and not ep_curve.empty:
+        cards.append(_card(ep_curve_chart(ep_curve), first=False))
+    if (metrics_summary is not None and not metrics_summary.empty) or \
+            (capital_summary is not None and not capital_summary.empty):
+        cards.append(_card(risk_metrics_table(metrics_summary, capital_summary),
+                           first=False))
 
     body = (
         f'<div class="hdr"><h1>{title}</h1><div class="sub">{sub}</div></div>'

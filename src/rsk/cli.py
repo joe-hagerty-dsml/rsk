@@ -210,9 +210,11 @@ def loss_compute(
     registry: str, impact_path: str, market_path: str | None,
     n_sims: int, output_dir: str,
 ) -> None:
-    """Compute loss distribution + actuarial metrics from asset impact."""
+    """Compute the full actuarial chain (loss → dependence → metrics + capital)."""
     import pandas as pd
 
+    from rsk.capital.pipeline import CapitalPipeline
+    from rsk.dependence.pipeline import DependencePipeline
     from rsk.loss.config import LossConfig
     from rsk.loss.pipeline import LossPipeline
     from rsk.metrics.pipeline import MetricsPipeline
@@ -221,21 +223,29 @@ def loss_compute(
     impact = pd.read_parquet(impact_path)
     market = pd.read_parquet(market_path) if market_path else None
 
-    res = LossPipeline(LossConfig(n_sims=n_sims)).run(impact, reg, market=market)
-    metrics = MetricsPipeline().run(res.portfolio_samples)
+    loss = LossPipeline(LossConfig(n_sims=n_sims)).run(impact, reg, market=market)
+    dep = DependencePipeline().run(loss, reg)
+    samples = dep.portfolio_samples if dep.portfolio_samples.size else loss.portfolio_samples
+    metrics = MetricsPipeline().run(samples)
+    capital = CapitalPipeline().run(samples)
 
     out = Path(output_dir)
-    (out / "loss").mkdir(parents=True, exist_ok=True)
-    (out / "metrics").mkdir(parents=True, exist_ok=True)
-    res.asset_loss.to_parquet(out / "loss" / "asset_loss.parquet", index=False)
-    res.portfolio_loss.to_parquet(out / "loss" / "portfolio_loss.parquet", index=False)
-    metrics.ep_curve.to_parquet(out / "metrics" / "ep_curve.parquet", index=False)
-    metrics.summary.to_parquet(out / "metrics" / "summary.parquet", index=False)
+    for sub, name, df in [
+        ("loss", "asset_loss", loss.asset_loss),
+        ("loss", "portfolio_loss", loss.portfolio_loss),
+        ("dependence", "tail_comparison", dep.tail_comparison),
+        ("metrics", "ep_curve", metrics.ep_curve),
+        ("metrics", "summary", metrics.summary),
+        ("capital", "summary", capital.summary),
+    ]:
+        (out / sub).mkdir(parents=True, exist_ok=True)
+        df.to_parquet(out / sub / f"{name}.parquet", index=False)
 
-    v = metrics.values
+    v, c = metrics.values, capital.values
     click.echo(
         f"AAL ${v['AAL']:,.0f} · PML250 ${v['PML_250']:,.0f} · "
-        f"TVaR99 ${v.get('TVaR_0.99', 0):,.0f} -> {out}"
+        f"TVaR99 ${v.get('TVaR_0.99', 0):,.0f} · SCR ${c['solvency_capital_requirement']:,.0f} "
+        f"-> {out}"
     )
 
 
