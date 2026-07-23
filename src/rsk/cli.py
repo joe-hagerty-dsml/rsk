@@ -194,6 +194,52 @@ def market_expose(
 
 
 @main.group()
+def loss() -> None:
+    """Actuarial loss: frequency×severity distributions + EP/PML/VaR metrics."""
+
+
+@loss.command("compute")
+@click.option("--registry", type=click.Path(exists=True), required=True)
+@click.option("--impact", "impact_path", type=click.Path(exists=True), required=True,
+              help="impact.asset_impact parquet (may span hazards).")
+@click.option("--market", "market_path", type=click.Path(exists=True), default=None,
+              help="Optional market parquet for per-asset LMP.")
+@click.option("--n-sims", type=int, default=10000)
+@click.option("--output-dir", type=click.Path(), default="out/loss_run")
+def loss_compute(
+    registry: str, impact_path: str, market_path: str | None,
+    n_sims: int, output_dir: str,
+) -> None:
+    """Compute loss distribution + actuarial metrics from asset impact."""
+    import pandas as pd
+
+    from rsk.loss.config import LossConfig
+    from rsk.loss.pipeline import LossPipeline
+    from rsk.metrics.pipeline import MetricsPipeline
+
+    reg = pd.read_parquet(registry)
+    impact = pd.read_parquet(impact_path)
+    market = pd.read_parquet(market_path) if market_path else None
+
+    res = LossPipeline(LossConfig(n_sims=n_sims)).run(impact, reg, market=market)
+    metrics = MetricsPipeline().run(res.portfolio_samples)
+
+    out = Path(output_dir)
+    (out / "loss").mkdir(parents=True, exist_ok=True)
+    (out / "metrics").mkdir(parents=True, exist_ok=True)
+    res.asset_loss.to_parquet(out / "loss" / "asset_loss.parquet", index=False)
+    res.portfolio_loss.to_parquet(out / "loss" / "portfolio_loss.parquet", index=False)
+    metrics.ep_curve.to_parquet(out / "metrics" / "ep_curve.parquet", index=False)
+    metrics.summary.to_parquet(out / "metrics" / "summary.parquet", index=False)
+
+    v = metrics.values
+    click.echo(
+        f"AAL ${v['AAL']:,.0f} · PML250 ${v['PML_250']:,.0f} · "
+        f"TVaR99 ${v.get('TVaR_0.99', 0):,.0f} -> {out}"
+    )
+
+
+@main.group()
 def viz() -> None:
     """Visualization: render / serve the exposure dashboard."""
 

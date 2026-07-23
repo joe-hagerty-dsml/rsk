@@ -203,6 +203,46 @@ def _decorate_with_market(
         logger.info("market: wrote %s (%d asset-days)", path, len(exposure))
 
 
+def _decorate_with_loss(
+    impacts: dict[str, pd.DataFrame], registry: pd.DataFrame, out_dir: Path,
+) -> None:
+    """Aggregate impact across hazards → loss distribution + actuarial metrics.
+
+    Writes ``<out>/loss/{asset_loss,portfolio_loss}.parquet`` and
+    ``<out>/metrics/{ep_curve,summary}.parquet``.
+    """
+    from rsk.loss.pipeline import LossPipeline
+    from rsk.metrics.pipeline import MetricsPipeline
+
+    if not impacts:
+        logger.warning("loss: no impact frames; skipping")
+        return
+    impact_all = pd.concat(impacts.values(), ignore_index=True)
+
+    market_dir = out_dir / "market"
+    market_files = sorted(market_dir.glob("*.parquet")) if market_dir.exists() else []
+    market = (
+        pd.concat([pd.read_parquet(f) for f in market_files], ignore_index=True)
+        if market_files else None
+    )
+
+    res = LossPipeline().run(impact_all, registry, market=market)
+    loss_dir = out_dir / "loss"
+    loss_dir.mkdir(parents=True, exist_ok=True)
+    res.asset_loss.to_parquet(loss_dir / "asset_loss.parquet", index=False)
+    res.portfolio_loss.to_parquet(loss_dir / "portfolio_loss.parquet", index=False)
+
+    metrics = MetricsPipeline().run(res.portfolio_samples)
+    metrics_dir = out_dir / "metrics"
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+    metrics.ep_curve.to_parquet(metrics_dir / "ep_curve.parquet", index=False)
+    metrics.summary.to_parquet(metrics_dir / "summary.parquet", index=False)
+    logger.info(
+        "loss+metrics: portfolio AAL $%.0f, PML250 $%.0f",
+        metrics.values.get("AAL", 0.0), metrics.values.get("PML_250", 0.0),
+    )
+
+
 def _render_exposure_dashboard(out_dir: Path) -> None:
     """Render the exposure dashboard HTML from the written asset/impact parquet."""
     assets_dir = out_dir / "assets"
@@ -285,6 +325,7 @@ def run_state(
     impacts = _decorate_with_impact(golds, registry, xref, out)
     _decorate_with_consequence(impacts, registry, out, adapter=adapter)
     _decorate_with_market(impacts, registry, out, iso=market_iso, start=start, end=end)
+    _decorate_with_loss(impacts, registry, out)
     if render:
         _render_exposure_dashboard(out)
     logger.info("rsk: done. outputs at %s", out.resolve())
