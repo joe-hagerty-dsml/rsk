@@ -1,0 +1,1 @@
+"""Power-domain simulator adapters."""

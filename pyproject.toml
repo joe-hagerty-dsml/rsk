@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rsk"
+version = "0.1.0"
+description = "Actuarial & probabilistic risk platform for energy infrastructure, assets, and power markets — built on the hzrd hazard platform."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+# rsk depends on hzrd (unidirectional): it consumes hzrd's hazard gold tables,
+# schema registry, source cache, confidence scoring and state bboxes. For dev,
+# install hzrd editable first (`pip install -e ../hzrd`) then `pip install -e .`.
+dependencies = [
+    "hazard-platform @ file:///home/hagerty7/Documents/repos/hzrd",
+    "plotly>=5.18",
+]
+
+[project.optional-dependencies]
+# Network simulators (L4c) — pandapower pins pandas<3, keep in a separate env.
+sim-power = ["pandapower>=2.13"]
+# Power-market data — ISO LMPs via GridStatus.
+market = ["gridstatus>=0.29"]
+# Interactive Dash exposure dashboard.
+dashboard = ["dash>=2.17"]
+dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.4"]
+
+[project.scripts]
+rsk = "rsk.cli:main"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rsk"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests",
+    "slow: Slow-running tests",
+    "sim: Tests requiring an optional simulator extra (sim-power, ...)",
+]
+pythonpath = ["src"]

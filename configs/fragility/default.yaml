@@ -1,0 +1,29 @@
+# Default fragility / vulnerability configuration.
+#
+# Maps a per-asset inherited hazard index (normalized [0,1]) to impact:
+#   - outage_probability: lognormal fragility CDF (median, beta)
+#   - derate_fraction / flow_reduction: piecewise-linear (index, response) points
+#
+# Curves resolve per asset by specificity on
+#   "<hazard>|<asset_type>|<asset_subtype>|<voltage_class>"
+# with "*" as a wildcard at any position; the `default` block is the fallback.
+fragility:
+  default:
+    fragility:
+      median: 0.6
+      beta: 0.4
+    derate:
+      breakpoints: [[0.0, 0.0], [0.5, 0.0], [1.0, 0.6]]
+    flow:
+      breakpoints: [[0.0, 0.0], [0.5, 0.0], [1.0, 0.5]]
+  overrides:
+    "wind|transmission|overhead_line|*":
+      fragility: { median: 0.5, beta: 0.35 }
+      derate:
+        breakpoints: [[0.0, 0.0], [0.4, 0.0], [1.0, 0.7]]
+    "wind|generation|*|*":
+      fragility: { median: 0.7, beta: 0.4 }
+      derate:
+        breakpoints: [[0.0, 0.0], [0.6, 0.0], [1.0, 0.5]]
+    "ice|transmission|overhead_line|*":
+      fragility: { median: 0.45, beta: 0.35 }

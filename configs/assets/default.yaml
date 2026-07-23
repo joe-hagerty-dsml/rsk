@@ -1,0 +1,22 @@
+# Default energy-asset registry configuration.
+#
+# Snaps power/gas/DER/BESS assets onto the canonical H3 grid. Phase 1 ingests
+# HIFLD + WRI GPPD (single-file open downloads); remaining sources are stubbed
+# behind flags and land in later phases.
+assets:
+  h3_resolution: 9
+  parent_resolutions: [7, 8]
+  line_densify_m: 250.0
+  computation_crs: "EPSG:5070"   # NAD83 / Conus Albers (equal-area) for weighting
+  min_weight: 0.0001
+  voltage_bins:
+    ehv_min_kv: 345.0
+    hv_min_kv: 100.0
+    mv_min_kv: 1.0
+  sources:
+    hifld: true
+    wri_gppd: true
+    pudl: false
+    eia860: false
+    phmsa: false
+    osm: false

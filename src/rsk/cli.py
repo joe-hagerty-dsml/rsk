@@ -1,0 +1,244 @@
+"""Command-line interface for rsk."""
+
+from __future__ import annotations
+
+import logging
+import sys
+from pathlib import Path
+
+import click
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    stream=sys.stdout,
+)
+logger = logging.getLogger(__name__)
+
+
+@click.group()
+@click.version_option(package_name="rsk")
+def main() -> None:
+    """rsk — actuarial & probabilistic risk for energy infrastructure (on hzrd)."""
+
+
+@main.command("run")
+@click.option("--state", required=True, help="State code, e.g. RI.")
+@click.option("--days", type=int, default=365)
+@click.option("--h3-resolution", type=int, default=None)
+@click.option("--max-cells", type=int, default=None, help="Cap grid for smoke tests.")
+@click.option("--adapter", type=click.Choice(["mock", "pandapower", "gas"]),
+              default="mock", help="Network sim adapter for consequence.")
+@click.option("--market-iso", default=None, help="ISO for live LMPs (needs market extra).")
+@click.option("--output-dir", type=click.Path(), default="out")
+@click.option("--no-render", is_flag=True, default=False)
+def run(
+    state: str, days: int, h3_resolution: int | None, max_cells: int | None,
+    adapter: str, market_iso: str | None, output_dir: str, no_render: bool,
+) -> None:
+    """Drive hzrd hazards for a state, then the full rsk risk chain."""
+    from rsk.orchestration.runner import run_state
+
+    out = run_state(
+        state, days=days, h3_resolution=h3_resolution, max_cells=max_cells,
+        adapter=adapter, market_iso=market_iso, output_dir=Path(output_dir),
+        render=not no_render,
+    )
+    click.echo(f"rsk run complete -> {out}")
+
+
+@main.group()
+def assets() -> None:
+    """Energy-asset registry: ingest assets and snap them to the H3 grid."""
+
+
+@assets.command("ingest")
+@click.option("--state", required=True, help="State code, e.g. RI.")
+@click.option("--asset-config", type=click.Path(exists=True), default=None,
+              help="Optional configs/assets/*.yaml; defaults used when omitted.")
+@click.option("--h3-resolution", type=int, default=None)
+@click.option("--output-dir", type=click.Path(), default="out")
+def assets_ingest(
+    state: str, asset_config: str | None, h3_resolution: int | None, output_dir: str,
+) -> None:
+    """Ingest energy assets for a state and write registry + xref parquet."""
+    from hazard_platform.orchestration.state_bbox import (
+        bbox_for_state,
+        recommend_h3_resolution,
+    )
+    from rsk.assets.pipeline import AssetRegistryPipeline
+    from rsk.config.loader import load_asset_config
+
+    bbox = bbox_for_state(state)
+    config = load_asset_config(asset_config) if asset_config else None
+    res = h3_resolution or recommend_h3_resolution(bbox)
+    if config is None:
+        from rsk.assets.config import AssetRegistryConfig
+        config = AssetRegistryConfig(h3_resolution=res, download_sources=True)
+    else:
+        config = config.model_copy(update={"h3_resolution": res})
+
+    tables = AssetRegistryPipeline(config=config).run(bbox=bbox)
+    out_dir = Path(output_dir) / bbox.code / "assets"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, df in tables.items():
+        df.to_parquet(out_dir / f"{name}.parquet", index=False)
+    click.echo(
+        f"{len(tables['asset_registry'])} assets, "
+        f"{len(tables['asset_h3_xref'])} asset/cell pairs -> {out_dir}"
+    )
+
+
+@main.group()
+def impact() -> None:
+    """Asset impact: map inherited hazard indices to outage/derate/flow."""
+
+
+@impact.command("compute")
+@click.option("--registry", type=click.Path(exists=True), required=True)
+@click.option("--asset-hazard", type=click.Path(exists=True), required=True)
+@click.option("--hazard", required=True, help="Hazard key, e.g. wind.")
+@click.option("--index-col", default="asset_hazard_index")
+@click.option("--fragility-config", type=click.Path(exists=True), default=None)
+@click.option("--output", type=click.Path(), required=True)
+def impact_compute(
+    registry: str, asset_hazard: str, hazard: str, index_col: str,
+    fragility_config: str | None, output: str,
+) -> None:
+    """Compute asset impact for one hazard from existing parquet inputs."""
+    import pandas as pd
+
+    from rsk.config.loader import load_fragility_config
+    from rsk.fragility.pipeline import FragilityPipeline
+
+    config = load_fragility_config(fragility_config) if fragility_config else None
+    out = FragilityPipeline(config=config).run(
+        pd.read_parquet(asset_hazard), pd.read_parquet(registry),
+        hazard=hazard, index_col=index_col,
+    )
+    out_path = Path(output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(out_path, index=False)
+    click.echo(f"{len(out)} asset-days -> {out_path}")
+
+
+@main.group()
+def sim() -> None:
+    """Network simulation: drive a power/gas adapter from asset impacts."""
+
+
+@sim.command("run")
+@click.option("--registry", type=click.Path(exists=True), required=True)
+@click.option("--impact", "impact_path", type=click.Path(exists=True), required=True)
+@click.option("--adapter", type=click.Choice(["mock", "pandapower", "gas"]),
+              default="mock")
+@click.option("--hazard", default=None)
+@click.option("--output", type=click.Path(), required=True)
+def sim_run(
+    registry: str, impact_path: str, adapter: str, hazard: str | None, output: str,
+) -> None:
+    """Compute network consequence (load-not-served, line loading) from impacts."""
+    import pandas as pd
+
+    if adapter == "pandapower":
+        from rsk.adapters.power.pandapower import PandapowerAdapter
+        sim_adapter = PandapowerAdapter()
+    elif adapter == "gas":
+        from rsk.adapters import GasFlowAdapter
+        sim_adapter = GasFlowAdapter()
+    else:
+        from rsk.adapters import MockSimAdapter
+        sim_adapter = MockSimAdapter()
+
+    out = sim_adapter.run(pd.read_parquet(registry), pd.read_parquet(impact_path),
+                          hazard=hazard)
+    out_path = Path(output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(out_path, index=False)
+    click.echo(f"{len(out)} snapshots ({adapter}) -> {out_path}")
+
+
+@main.group()
+def market() -> None:
+    """Economic exposure: value asset impact at market prices."""
+
+
+@market.command("expose")
+@click.option("--registry", type=click.Path(exists=True), required=True)
+@click.option("--impact", "impact_path", type=click.Path(exists=True), required=True)
+@click.option("--lmp", "lmp_path", type=click.Path(exists=True), default=None)
+@click.option("--market-config", type=click.Path(exists=True), default=None)
+@click.option("--output", type=click.Path(), required=True)
+def market_expose(
+    registry: str, impact_path: str, lmp_path: str | None,
+    market_config: str | None, output: str,
+) -> None:
+    """Compute dollar-risk + reliability exposure from asset impact."""
+    import pandas as pd
+
+    from rsk.config.loader import load_market_config
+    from rsk.market.lmp import FrameLMPProvider
+    from rsk.market.pipeline import MarketExposurePipeline
+
+    config = load_market_config(market_config) if market_config else None
+    provider = FrameLMPProvider(pd.read_parquet(lmp_path)) if lmp_path else None
+    out = MarketExposurePipeline(config=config).run(
+        pd.read_parquet(impact_path), pd.read_parquet(registry),
+        lmp_provider=provider,
+    )
+    out_path = Path(output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(out_path, index=False)
+    total = float(out["dollar_risk"].sum()) if not out.empty else 0.0
+    click.echo(f"{len(out)} asset-days, ${total:,.0f} at risk -> {out_path}")
+
+
+@main.group()
+def viz() -> None:
+    """Visualization: render / serve the exposure dashboard."""
+
+
+@viz.command("serve")
+@click.option("--data-dir", type=click.Path(exists=True), required=True)
+@click.option("--host", default="127.0.0.1", help="Bind host (0.0.0.0 in a container).")
+@click.option("--port", type=int, default=8050)
+@click.option("--debug", is_flag=True, default=False)
+def viz_serve(data_dir: str, host: str, port: int, debug: bool) -> None:
+    """Launch the interactive Dash exposure dashboard (needs the 'dashboard' extra)."""
+    from rsk.viz.dashboard import serve
+
+    serve(data_dir, host=host, port=port, debug=debug)
+
+
+@viz.command("exposure")
+@click.option("--registry", type=click.Path(exists=True), required=True)
+@click.option("--impact", "impact_path", type=click.Path(exists=True), required=True)
+@click.option("--exposure", "exposure_path", type=click.Path(exists=True), default=None)
+@click.option("--consequence", "consequence_path", type=click.Path(exists=True),
+              default=None)
+@click.option("--metric", default="load_not_served_mw")
+@click.option("--output", type=click.Path(), required=True)
+def viz_exposure(
+    registry: str, impact_path: str, exposure_path: str | None,
+    consequence_path: str | None, metric: str, output: str,
+) -> None:
+    """Render a self-contained HTML exposure dashboard from L4 parquet outputs."""
+    import pandas as pd
+
+    from rsk.viz.exposure import exposure_report_html
+
+    html = exposure_report_html(
+        pd.read_parquet(registry),
+        pd.read_parquet(impact_path),
+        exposure=pd.read_parquet(exposure_path) if exposure_path else None,
+        consequence=pd.read_parquet(consequence_path) if consequence_path else None,
+        consequence_metric=metric,
+    )
+    out_path = Path(output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(html)
+    click.echo(f"wrote exposure report -> {out_path}")
+
+
+if __name__ == "__main__":
+    main()

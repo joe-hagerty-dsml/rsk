@@ -1,0 +1,19 @@
+# Default market / economic-exposure configuration.
+#
+# Values per-asset impact at a locational marginal price:
+#   energy_at_risk_mwh = capacity * [P_out + (1-P_out)*derate] * hours_at_risk
+#   dollar_risk        = energy_at_risk_mwh * lmp_usd_mwh
+#   reliability_score  = w_outage*P_out + w_derate*derate   (in [0,1])
+#
+# With no LMP series supplied the flat default below keeps the pipeline offline.
+# Set sources.gridstatus + iso (and install hzrd[market]) for real ISO LMPs.
+market:
+  default_lmp_usd_mwh: 40.0
+  hours_at_risk_per_day: 24.0
+  iso: null
+  reliability_weights:
+    outage: 0.7
+    derate: 0.3
+  sources:
+    gridstatus: false
+    eia930: false
