@@ -10,10 +10,15 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 # rsk depends on hzrd (unidirectional): it consumes hzrd's hazard gold tables,
-# schema registry, source cache, confidence scoring and state bboxes. For dev,
-# install hzrd editable first (`pip install -e ../hzrd`) then `pip install -e .`.
+# schema registry, source cache, confidence scoring and state bboxes. The
+# dependency is abstract (not a machine-specific path) — install hzrd editable
+# FIRST so it satisfies the requirement, then install rsk:
+#     pip install -e ../hzrd
+#     pip install -e '.[dashboard]'
 dependencies = [
-    "hazard-platform @ file:///home/hagerty7/Documents/repos/hzrd",
+    # [viz] because rsk's exposure report reuses hazard_platform.viz.interactive,
+    # whose package eagerly imports matplotlib.
+    "hazard-platform[viz]>=0.1.0",
     "plotly>=5.18",
 ]
 
@@ -28,9 +33,6 @@ dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.4"]
 
 [project.scripts]
 rsk = "rsk.cli:main"
-
-[tool.hatch.metadata]
-allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/rsk"]
