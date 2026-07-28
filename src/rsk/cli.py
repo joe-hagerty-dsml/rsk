@@ -286,6 +286,53 @@ def uq_sensitivity(
 
 
 @main.group()
+def allocation() -> None:
+    """Rate-making: Euler capital allocation + per-asset technical rates."""
+
+
+@allocation.command("rates")
+@click.option("--registry", type=click.Path(exists=True), required=True)
+@click.option("--impact", "impact_path", type=click.Path(exists=True), required=True)
+@click.option("--market", "market_path", type=click.Path(exists=True), default=None)
+@click.option("--n-sims", type=int, default=20000)
+@click.option("--cost-of-capital", type=float, default=0.08)
+@click.option("--output-dir", type=click.Path(), default="out/rates_run")
+def allocation_rates(
+    registry: str, impact_path: str, market_path: str | None,
+    n_sims: int, cost_of_capital: float, output_dir: str,
+) -> None:
+    """Compute per-asset technical rates + coherent capital allocation."""
+    import pandas as pd
+
+    from rsk.allocation.config import AllocationConfig
+    from rsk.allocation.pipeline import AllocationPipeline
+    from rsk.dependence.pipeline import DependencePipeline
+    from rsk.loss.config import LossConfig
+    from rsk.loss.pipeline import LossPipeline
+
+    reg = pd.read_parquet(registry)
+    impact = pd.read_parquet(impact_path)
+    market = pd.read_parquet(market_path) if market_path else None
+
+    lc = LossConfig(n_sims=n_sims)
+    loss = LossPipeline(lc).run(impact, reg, market=market)
+    dep = DependencePipeline().run(loss, reg)
+    res = AllocationPipeline(AllocationConfig(cost_of_capital=cost_of_capital)).run(
+        loss, reg, loss_config=lc, market=market, asset_samples=dep.asset_samples,
+    )
+    out = Path(output_dir) / "allocation"
+    out.mkdir(parents=True, exist_ok=True)
+    res.asset_rate.to_parquet(out / "asset_rate.parquet", index=False)
+    res.summary.to_parquet(out / "summary.parquet", index=False)
+    v = res.values
+    click.echo(
+        f"portfolio TVaR ${v['portfolio_tvar']:,.0f} (Euler residual "
+        f"${v['euler_residual']:,.2f}) · total technical premium "
+        f"${v['total_technical_premium']:,.0f} -> {out}"
+    )
+
+
+@main.group()
 def viz() -> None:
     """Visualization: render / serve the exposure dashboard."""
 

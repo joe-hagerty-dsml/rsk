@@ -24,6 +24,7 @@ class DependenceResult:
     portfolio_samples: np.ndarray
     correlated_portfolio_loss: pd.DataFrame
     tail_comparison: pd.DataFrame
+    asset_samples: np.ndarray = None   # correlated per-asset matrix (for allocation)
 
 
 def _cols(schema) -> list[str]:
@@ -108,7 +109,7 @@ class DependencePipeline:
             _pml(corr_port, 250) / max(_pml(indep_port, 250), 1.0),
             _pml(indep_port, 250), _pml(corr_port, 250),
         )
-        return DependenceResult(corr_port, cpl, comparison)
+        return DependenceResult(corr_port, cpl, comparison, asset_samples=correlated)
 
     def _correlation(self, asset_ids, registry, n_assets):
         cfg = self.config

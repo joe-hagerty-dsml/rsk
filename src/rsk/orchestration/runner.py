@@ -211,8 +211,10 @@ def _decorate_with_actuarial(
     correlated tail) → price-risk (registry) → reliability (consequence). Writes
     ``<out>/{loss,metrics,dependence,capital,price_risk,reliability}/*.parquet``.
     """
+    from rsk.allocation.pipeline import AllocationPipeline
     from rsk.capital.pipeline import CapitalPipeline
     from rsk.dependence.pipeline import DependencePipeline
+    from rsk.loss.config import LossConfig
     from rsk.loss.pipeline import LossPipeline
     from rsk.metrics.pipeline import MetricsPipeline
     from rsk.price_risk.pipeline import PriceRiskPipeline
@@ -243,7 +245,8 @@ def _decorate_with_actuarial(
     impact_all = pd.concat(impacts.values(), ignore_index=True)
     market = _concat("market")
 
-    loss = LossPipeline().run(impact_all, registry, market=market)
+    loss_cfg = LossConfig()
+    loss = LossPipeline(loss_cfg).run(impact_all, registry, market=market)
     _write("loss", "asset_loss", loss.asset_loss)
     _write("loss", "portfolio_loss", loss.portfolio_loss)
 
@@ -260,10 +263,19 @@ def _decorate_with_actuarial(
     capital = CapitalPipeline().run(samples)
     _write("capital", "summary", capital.summary)
 
+    # allocation / rate-making on the correlated (tail-consistent) per-asset matrix
+    alloc = AllocationPipeline().run(
+        loss, registry, loss_config=loss_cfg, market=market,
+        asset_samples=dep.asset_samples,
+    )
+    _write("allocation", "asset_rate", alloc.asset_rate)
+    _write("allocation", "summary", alloc.summary)
+
     logger.info(
-        "actuarial: AAL $%.0f, PML250 $%.0f (corr), SCR $%.0f",
+        "actuarial: AAL $%.0f, PML250 $%.0f (corr), SCR $%.0f, total premium $%.0f",
         metrics.values.get("AAL", 0.0), metrics.values.get("PML_250", 0.0),
         capital.values.get("solvency_capital_requirement", 0.0),
+        alloc.values.get("total_technical_premium", 0.0),
     )
 
 
