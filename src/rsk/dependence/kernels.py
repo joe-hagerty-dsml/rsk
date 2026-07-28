@@ -37,6 +37,30 @@ def flat_correlation(n: int, rho: float) -> NDArray[np.float64]:
     return c
 
 
+def _cholesky_psd(corr: NDArray[np.float64], jitter: float) -> NDArray[np.float64]:
+    """Cholesky factor of ``corr``, repairing to nearest-PSD if needed."""
+    n = corr.shape[0]
+    c = np.array(corr, dtype=np.float64)
+    c[np.diag_indices_from(c)] += jitter
+    try:
+        return np.linalg.cholesky(c)
+    except np.linalg.LinAlgError:  # not PSD → nearest via eigen-clip
+        w, v = np.linalg.eigh(c)
+        c = (v * np.clip(w, 1e-10, None)) @ v.T
+        return np.linalg.cholesky(c + jitter * np.eye(n))
+
+
+def _reorder_to_scores(
+    asset_samples: NDArray[np.float64], scores: NDArray[np.float64],
+) -> NDArray[np.float64]:
+    """Permute each asset's sorted samples to follow ``scores``' per-column rank."""
+    out = np.empty_like(asset_samples)
+    for a in range(asset_samples.shape[1]):
+        ranks = np.argsort(np.argsort(scores[:, a]))
+        out[:, a] = np.sort(asset_samples[:, a])[ranks]
+    return out
+
+
 def gaussian_copula_reorder(
     asset_samples: NDArray[np.float64],
     corr: NDArray[np.float64],
@@ -54,18 +78,31 @@ def gaussian_copula_reorder(
     n_sims, n_assets = x.shape
     if n_assets == 0 or n_sims == 0:
         return x.copy()
-    c = np.array(corr, dtype=np.float64)
-    c[np.diag_indices_from(c)] += jitter
-    try:
-        chol = np.linalg.cholesky(c)
-    except np.linalg.LinAlgError:  # not PSD → nearest via eigen-clip
-        w, v = np.linalg.eigh(c)
-        c = (v * np.clip(w, 1e-10, None)) @ v.T
-        chol = np.linalg.cholesky(c + jitter * np.eye(n_assets))
-
+    chol = _cholesky_psd(corr, jitter)
     z = rng.standard_normal((n_sims, n_assets)) @ chol.T
-    out = np.empty_like(x)
-    for a in range(n_assets):
-        ranks = np.argsort(np.argsort(z[:, a]))
-        out[:, a] = np.sort(x[:, a])[ranks]
-    return out
+    return _reorder_to_scores(x, z)
+
+
+def t_copula_reorder(
+    asset_samples: NDArray[np.float64],
+    corr: NDArray[np.float64],
+    rng: np.random.Generator,
+    df: float,
+    *,
+    jitter: float = 1e-8,
+) -> NDArray[np.float64]:
+    """Reorder to a Student-t copula — like Gaussian but with **tail dependence**.
+
+    Scores ``T = Z / sqrt(W/df)`` with ``Z ~ N(0, corr)`` and ``W ~ χ²(df)`` share a
+    common shock ``W`` per simulated year, so extreme years co-occur across assets
+    more than under a Gaussian copula. Lower ``df`` → heavier joint tails.
+    """
+    x = np.asarray(asset_samples, dtype=np.float64)
+    n_sims, n_assets = x.shape
+    if n_assets == 0 or n_sims == 0:
+        return x.copy()
+    chol = _cholesky_psd(corr, jitter)
+    z = rng.standard_normal((n_sims, n_assets)) @ chol.T
+    w = rng.chisquare(df, size=(n_sims, 1))
+    t = z / np.sqrt(w / df)
+    return _reorder_to_scores(x, t)

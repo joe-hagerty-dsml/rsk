@@ -45,7 +45,7 @@ class GasFlowAdapter(SimAdapter):
 
     def solve(self) -> None:  # analytic — no iterative flow solve
         """No-op: the analytic model has a closed-form consequence."""
-        return None
+        return
 
     def snapshot_consequence(self) -> dict:
         """Throughput-not-served from source outages + pipeline flow reduction."""

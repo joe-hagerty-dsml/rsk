@@ -6,8 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rsk.dependence import DependenceConfig, DependencePipeline
-from rsk.dependence import kernels
+from rsk.dependence import DependenceConfig, DependencePipeline, kernels
 from rsk.dependence.schemas import CORRELATED_LOSS_SCHEMA, TAIL_COMPARISON_SCHEMA
 from rsk.loss import LossConfig, LossPipeline
 
@@ -39,6 +38,18 @@ class TestKernels:
         dep = out.sum(axis=1)
         assert np.percentile(dep, 99) > np.percentile(indep, 99)  # fatter tail
         assert dep.mean() == pytest.approx(indep.mean(), rel=0.01)  # same AAL
+
+    def test_t_copula_preserves_marginals_and_fattens_vs_gaussian(self):
+        rng = np.random.default_rng(2)
+        x = rng.lognormal(10, 1.2, size=(30000, 8))
+        corr = kernels.flat_correlation(8, 0.5)
+        t = kernels.t_copula_reorder(x, corr, np.random.default_rng(2), df=3)
+        g = kernels.gaussian_copula_reorder(x, corr, np.random.default_rng(2))
+        # marginals preserved
+        for a in range(8):
+            assert np.allclose(np.sort(t[:, a]), np.sort(x[:, a]))
+        # t-copula (tail dependence) → heavier joint tail than gaussian
+        assert np.percentile(t.sum(axis=1), 99.5) > np.percentile(g.sum(axis=1), 99.5)
 
 
 @pytest.fixture

@@ -82,8 +82,7 @@ class WRIGlobalPowerPlantReader(AssetSourceReader):
             with requests.get(self.url, stream=True, timeout=120) as resp:
                 resp.raise_for_status()
                 with open(tmp, "wb") as fh:
-                    for chunk in resp.iter_content(chunk_size=1 << 16):
-                        fh.write(chunk)
+                    fh.writelines(resp.iter_content(chunk_size=1 << 16))
             shutil.move(str(tmp), str(dest))
             return dest
         except Exception as exc:  # pragma: no cover - network guard

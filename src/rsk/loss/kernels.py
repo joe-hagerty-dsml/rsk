@@ -35,6 +35,7 @@ def simulate_annual_losses(
     include_lost_revenue: bool,
     include_repair_cost: bool,
     rng: np.random.Generator,
+    severity_cov: float = 0.0,
 ) -> NDArray[np.float64]:
     """Compound-Poisson Monte Carlo of annual loss per asset.
 
@@ -67,6 +68,11 @@ def simulate_annual_losses(
             sev += cap[a] * dur * lmp[a]
         if include_repair_cost:
             sev += repair_fixed_usd + repair_per_mw_usd * cap[a]
+        # secondary uncertainty: multiply each event's loss by a mean-1 gamma
+        # draw (uncertainty in loss GIVEN the event) — a real cat-model feature.
+        if severity_cov > 0.0:
+            k = 1.0 / (severity_cov ** 2)
+            sev = sev * rng.gamma(k, 1.0 / k, size=total)
         # segment-sum severities back into per-sim-year totals
         # boundaries: cumulative counts define which events belong to which sim
         year_of_event = np.repeat(np.arange(n_sims), counts)

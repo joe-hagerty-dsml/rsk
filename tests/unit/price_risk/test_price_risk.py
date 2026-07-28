@@ -6,8 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rsk.price_risk import PriceRiskConfig, PriceRiskPipeline
-from rsk.price_risk import kernels
+from rsk.price_risk import PriceRiskConfig, PriceRiskPipeline, kernels
 from rsk.price_risk.schemas import ASSET_REVENUE_RISK_SCHEMA
 
 

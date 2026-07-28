@@ -5,8 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from rsk.capital import CapitalConfig, CapitalPipeline
-from rsk.capital import kernels
+from rsk.capital import CapitalConfig, CapitalPipeline, kernels
 from rsk.capital.schemas import SUMMARY_SCHEMA
 
 

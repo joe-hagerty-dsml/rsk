@@ -48,6 +48,16 @@ class LossConfig(BaseModel):
     frequency_cap_per_year: float = Field(
         52.0, gt=0.0, description="Cap on an asset's annual event frequency.",
     )
+    frequency_scale: float = Field(
+        1.0, ge=0.0,
+        description="Multiplier on the derived annual frequency (sensitivity knob).",
+    )
+    severity_cov: float = Field(
+        0.7, ge=0.0,
+        description="Secondary uncertainty: coefficient of variation of a per-event "
+                    "severity multiplier (mean 1, gamma). 0 disables. Fattens the tail "
+                    "the way real cat models do (uncertainty in loss given an event).",
+    )
     include_lost_revenue: bool = Field(True, description="Value lost energy at LMP.")
     include_repair_cost: bool = Field(True, description="Add direct repair cost.")
     restoration: RestorationModel = Field(default_factory=RestorationModel)

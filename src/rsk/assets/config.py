@@ -35,7 +35,7 @@ class VoltageClassBins(BaseModel):
     mv_min_kv: float = Field(1.0, gt=0, description="MV at/above this kV.")
 
     @model_validator(mode="after")
-    def _ordered(self) -> "VoltageClassBins":
+    def _ordered(self) -> VoltageClassBins:
         if not (self.ehv_min_kv > self.hv_min_kv > self.mv_min_kv):
             raise ValueError("voltage bins must satisfy ehv > hv > mv")
         return self
@@ -104,7 +104,7 @@ class AssetRegistryConfig(BaseModel):
     model_version: str = Field(MODEL_VERSION)
 
     @model_validator(mode="after")
-    def _parents_below_fine(self) -> "AssetRegistryConfig":
+    def _parents_below_fine(self) -> AssetRegistryConfig:
         bad = [r for r in self.parent_resolutions if r >= self.h3_resolution]
         if bad:
             raise ValueError(

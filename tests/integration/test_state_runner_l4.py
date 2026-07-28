@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-
-from rsk.orchestration import runner as state_runner
 from hazard_platform.orchestration.state_bbox import bbox_for_state
 from hazard_platform.sources.cache import SourceCache
+
+from rsk.orchestration import runner as state_runner
 
 pytestmark = pytest.mark.integration
 

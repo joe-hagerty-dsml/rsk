@@ -272,7 +272,7 @@ def build_app(data_dir: str | Path | None = None,
         Input("f-metric", "value"), Input("f-date", "value"),
         Input("f-search", "value"),
     )
-    def _update(hazards, types, metric, date_idx, search_q):  # noqa: ANN001
+    def _update(hazards, types, metric, date_idx, search_q):
         dr = None
         if dates and date_idx:
             lo = dates[max(0, min(date_idx[0], len(dates) - 1))]
@@ -294,7 +294,7 @@ def build_app(data_dir: str | Path | None = None,
     @app.callback(
         Output("asset-detail", "children"), Input("g-map", "clickData"),
     )
-    def _detail(click):  # noqa: ANN001
+    def _detail(click):
         if not click or not click.get("points"):
             return [html.Em("Click a generation marker to see asset detail.")]
         aid = click["points"][0].get("text")
@@ -303,7 +303,7 @@ def build_app(data_dir: str | Path | None = None,
     @app.callback(
         Output("search-results", "children"), Input("f-search", "value"),
     )
-    def _search(query):  # noqa: ANN001
+    def _search(query):
         if not query or not str(query).strip():
             return [html.Em("Search assets by id, operator, or fuel.")]
         matches = search_assets(frames, query)

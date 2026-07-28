@@ -66,6 +66,7 @@ def assets_ingest(
         bbox_for_state,
         recommend_h3_resolution,
     )
+
     from rsk.assets.pipeline import AssetRegistryPipeline
     from rsk.config.loader import load_asset_config
 
@@ -246,6 +247,41 @@ def loss_compute(
         f"AAL ${v['AAL']:,.0f} · PML250 ${v['PML_250']:,.0f} · "
         f"TVaR99 ${v.get('TVaR_0.99', 0):,.0f} · SCR ${c['solvency_capital_requirement']:,.0f} "
         f"-> {out}"
+    )
+
+
+@main.group()
+def uq() -> None:
+    """Uncertainty & sensitivity: convergence CIs, tornado, Sobol indices."""
+
+
+@uq.command("sensitivity")
+@click.option("--registry", type=click.Path(exists=True), required=True)
+@click.option("--impact", "impact_path", type=click.Path(exists=True), required=True)
+@click.option("--metric", default="PML_250", help="Target metric (PML_250/AAL/VaR_0.99).")
+@click.option("--sobol-n", type=int, default=64, help="Saltelli base samples.")
+@click.option("--output-dir", type=click.Path(), default="out/uq_run")
+def uq_sensitivity(
+    registry: str, impact_path: str, metric: str, sobol_n: int, output_dir: str,
+) -> None:
+    """Run convergence + tornado + Sobol sensitivity of the loss model."""
+    import pandas as pd
+
+    from rsk.uq.config import UQConfig
+    from rsk.uq.pipeline import UQPipeline
+
+    res = UQPipeline(UQConfig(metric=metric, sobol_n_base=sobol_n)).run(
+        pd.read_parquet(impact_path), pd.read_parquet(registry),
+    )
+    out = Path(output_dir) / "uq"
+    out.mkdir(parents=True, exist_ok=True)
+    res.convergence.to_parquet(out / "convergence.parquet", index=False)
+    res.sensitivity.to_parquet(out / "sensitivity.parquet", index=False)
+    res.sobol.to_parquet(out / "sobol.parquet", index=False)
+    v = res.values
+    click.echo(
+        f"{v['metric']} ${v['point']:,.0f} (CI ${v['ci_low']:,.0f}–${v['ci_high']:,.0f}) "
+        f"· top driver: {v['top_driver']} -> {out}"
     )
 
 

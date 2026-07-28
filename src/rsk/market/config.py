@@ -19,7 +19,7 @@ class ReliabilityWeights(BaseModel):
     derate: float = Field(0.3, ge=0.0, le=1.0)
 
     @model_validator(mode="after")
-    def _sum_to_one(self) -> "ReliabilityWeights":
+    def _sum_to_one(self) -> ReliabilityWeights:
         if abs((self.outage + self.derate) - 1.0) > 1e-6:
             raise ValueError("reliability weights must sum to 1.0")
         return self

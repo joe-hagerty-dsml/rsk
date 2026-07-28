@@ -39,7 +39,7 @@ class PiecewiseCurve(BaseModel):
     )
 
     @model_validator(mode="after")
-    def _sorted_nonempty(self) -> "PiecewiseCurve":
+    def _sorted_nonempty(self) -> PiecewiseCurve:
         if len(self.breakpoints) < 2:
             raise ValueError("piecewise curve needs >= 2 breakpoints")
         xs = [x for x, _ in self.breakpoints]

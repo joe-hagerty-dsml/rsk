@@ -13,11 +13,11 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 import pytest
+from hazard_platform.sources.cache import SourceCache
 
 from rsk.assets.config import AssetRegistryConfig
 from rsk.assets.pipeline import AssetRegistryPipeline
 from rsk.assets.registry import inherit_hazard
-from hazard_platform.sources.cache import SourceCache
 
 pytestmark = pytest.mark.integration
 

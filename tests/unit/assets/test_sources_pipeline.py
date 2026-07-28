@@ -12,12 +12,12 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 import pytest
+from hazard_platform.sources.cache import SourceCache
 
 from rsk.assets.config import AssetRegistryConfig, SourceFlags
 from rsk.assets.pipeline import AssetRegistryPipeline
 from rsk.assets.sources import HIFLDReader, WRIGlobalPowerPlantReader
 from rsk.assets.sources.base import ASSET_FRAME_COLUMNS
-from hazard_platform.sources.cache import SourceCache
 
 
 @dataclass

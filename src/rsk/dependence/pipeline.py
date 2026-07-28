@@ -68,7 +68,12 @@ class DependencePipeline:
         n_assets = samples.shape[1]
         corr = self._correlation(asset_ids, registry, n_assets)
         rng = np.random.default_rng(cfg.seed)
-        correlated = kernels.gaussian_copula_reorder(samples, corr, rng, jitter=cfg.jitter)
+        if cfg.copula == "t":
+            correlated = kernels.t_copula_reorder(
+                samples, corr, rng, cfg.t_df, jitter=cfg.jitter)
+        else:
+            correlated = kernels.gaussian_copula_reorder(
+                samples, corr, rng, jitter=cfg.jitter)
 
         indep_port = samples.sum(axis=1)
         corr_port = correlated.sum(axis=1)

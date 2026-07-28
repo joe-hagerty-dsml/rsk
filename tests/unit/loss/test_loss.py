@@ -6,8 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rsk.loss import LossConfig, LossPipeline
-from rsk.loss import kernels
+from rsk.loss import LossConfig, LossPipeline, kernels
 from rsk.loss.schemas import ASSET_LOSS_SCHEMA, PORTFOLIO_LOSS_SCHEMA
 
 
@@ -102,3 +101,20 @@ class TestLossPipeline:
         res = LossPipeline().run(pd.DataFrame(columns=["asset_id", "outage_probability"]),
                                  registry)
         assert res.asset_loss.empty and res.portfolio_samples.size == 0
+
+
+class TestModelDepth:
+    def test_secondary_uncertainty_fattens_tail_preserves_aal(self, impact, registry):
+        base = LossPipeline(LossConfig(n_sims=20000, severity_cov=0.0, seed=3)).run(
+            impact, registry).portfolio_samples
+        sec = LossPipeline(LossConfig(n_sims=20000, severity_cov=1.0, seed=3)).run(
+            impact, registry).portfolio_samples
+        assert sec.mean() == pytest.approx(base.mean(), rel=0.06)      # AAL preserved
+        assert np.percentile(sec, 99.5) > np.percentile(base, 99.5)    # tail heavier
+
+    def test_frequency_scale(self, impact, registry):
+        lo = LossPipeline(LossConfig(n_sims=5000, frequency_scale=0.5, seed=1)).run(
+            impact, registry).portfolio_samples.mean()
+        hi = LossPipeline(LossConfig(n_sims=5000, frequency_scale=1.5, seed=1)).run(
+            impact, registry).portfolio_samples.mean()
+        assert hi > lo

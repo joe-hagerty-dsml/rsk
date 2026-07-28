@@ -25,6 +25,15 @@ class DependenceConfig(BaseModel):
         0.25, ge=0.0, le=0.99,
         description="Flat correlation when spatial is off / coords missing.",
     )
+    copula: str = Field(
+        "t", pattern="^(gaussian|t)$",
+        description="Copula family. 't' adds tail dependence (extreme co-movement); "
+                    "'gaussian' has none. t is the bleeding-edge default.",
+    )
+    t_df: float = Field(
+        5.0, gt=2.0,
+        description="Student-t degrees of freedom (lower → heavier joint tails).",
+    )
     jitter: float = Field(
         1e-8, ge=0.0, description="Diagonal jitter for Cholesky stability.",
     )

@@ -5,8 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from rsk.metrics import MetricsConfig, MetricsPipeline
-from rsk.metrics import kernels
+from rsk.metrics import MetricsConfig, MetricsPipeline, kernels
 from rsk.metrics.schemas import EP_CURVE_SCHEMA, SUMMARY_SCHEMA
 
 

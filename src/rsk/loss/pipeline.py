@@ -66,7 +66,7 @@ class LossPipeline:
         # per-asset mean daily outage → annual frequency
         freq_by_asset = impact.groupby("asset_id")["outage_probability"].mean()
         asset_ids = list(freq_by_asset.index)
-        frequency = kernels.annual_event_frequency(
+        frequency = cfg.frequency_scale * kernels.annual_event_frequency(
             freq_by_asset.to_numpy(), cap=cfg.frequency_cap_per_year,
         )
 
@@ -94,7 +94,7 @@ class LossPipeline:
             repair_per_mw_usd=cfg.repair.per_mw_usd,
             include_lost_revenue=cfg.include_lost_revenue,
             include_repair_cost=cfg.include_repair_cost,
-            rng=rng,
+            rng=rng, severity_cov=cfg.severity_cov,
         )
         portfolio = matrix.sum(axis=1)
         run_id = uuid.uuid4().hex

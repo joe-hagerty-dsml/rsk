@@ -29,7 +29,8 @@ sim-power = ["pandapower>=2.13"]
 market = ["gridstatus>=0.29"]
 # Interactive Dash exposure dashboard.
 dashboard = ["dash>=2.17"]
-dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.4"]
+# ruff pinned <0.16 to match hzrd's linter (0.16 flips on stricter defaults).
+dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.4,<0.16"]
 
 [project.scripts]
 rsk = "rsk.cli:main"

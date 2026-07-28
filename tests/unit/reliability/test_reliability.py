@@ -6,8 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rsk.reliability import ReliabilityConfig, ReliabilityPipeline
-from rsk.reliability import kernels
+from rsk.reliability import ReliabilityConfig, ReliabilityPipeline, kernels
 from rsk.reliability.schemas import DAILY_SCHEMA, SUMMARY_SCHEMA
 
 

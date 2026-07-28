@@ -17,7 +17,6 @@ import logging
 from pathlib import Path
 
 import pandas as pd
-
 from hazard_platform.orchestration.state_bbox import (
     StateBBox,
     bbox_for_state,
