@@ -27,3 +27,33 @@ fragility:
         breakpoints: [[0.0, 0.0], [0.6, 0.0], [1.0, 0.5]]
     "ice|transmission|overhead_line|*":
       fragility: { median: 0.45, beta: 0.35 }
+
+    # --- Flood -----------------------------------------------------------
+    # Flood vulnerability is governed by elevation relative to grade, which
+    # INVERTS the usual ordering: overhead lines are the most flood-resistant
+    # class (conductors are metres up) while grade-level substations are the
+    # canonical casualty.
+    "flood|transmission|overhead_line|*":
+      fragility: { median: 0.88, beta: 0.45 }
+      derate:
+        breakpoints: [[0.0, 0.0], [0.8, 0.0], [1.0, 0.25]]
+    "flood|transmission|substation|*":
+      fragility: { median: 0.40, beta: 0.35 }
+      derate:
+        breakpoints: [[0.0, 0.0], [0.3, 0.0], [1.0, 0.9]]
+    "flood|generation|*|*":
+      fragility: { median: 0.50, beta: 0.40 }
+      derate:
+        breakpoints: [[0.0, 0.0], [0.4, 0.0], [1.0, 0.8]]
+    "flood|der|bess|*":
+      fragility: { median: 0.42, beta: 0.35 }
+      derate:
+        breakpoints: [[0.0, 0.0], [0.3, 0.0], [1.0, 0.9]]
+    "flood|lng|lng_terminal|*":
+      fragility: { median: 0.50, beta: 0.40 }
+      flow:
+        breakpoints: [[0.0, 0.0], [0.4, 0.0], [1.0, 0.8]]
+    "flood|transmission|pipeline_segment|*":
+      fragility: { median: 0.75, beta: 0.45 }
+      flow:
+        breakpoints: [[0.0, 0.0], [0.6, 0.0], [1.0, 0.5]]

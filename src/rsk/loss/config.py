@@ -34,6 +34,36 @@ class RepairCostModel(BaseModel):
     per_mw_usd: float = Field(0.0, ge=0.0, description="$ per MW of asset capacity.")
 
 
+class HazardSeverity(BaseModel):
+    """Per-hazard severity overrides.
+
+    Different perils damage the same asset in very different ways: a wind
+    gust trips a line for hours, a flood submerges a substation for weeks
+    and ruins the transformer. A single global restoration/repair pair
+    cannot express that, so each hazard may override either or both.
+    Unset fields fall back to the global :class:`LossConfig` values.
+    """
+
+    restoration: RestorationModel | None = None
+    repair: RepairCostModel | None = None
+
+
+def _default_hazard_severity() -> dict[str, HazardSeverity]:
+    """Seed severity library keyed by hzrd hazard key.
+
+    Durations and repair scales are order-of-magnitude engineering
+    judgement, NOT calibrated to loss experience — see the model notes.
+    """
+    return {
+        # Inundation: long dewater/clean/re-commission cycle, and submerged
+        # switchgear and transformers are frequently replaced, not repaired.
+        "flood": HazardSeverity(
+            restoration=RestorationModel(median_hours=120.0, beta=0.8, max_hours=2160.0),
+            repair=RepairCostModel(fixed_usd=75_000.0, per_mw_usd=12_000.0),
+        ),
+    }
+
+
 class LossConfig(BaseModel):
     """Root config for the loss Monte Carlo."""
 
@@ -62,4 +92,19 @@ class LossConfig(BaseModel):
     include_repair_cost: bool = Field(True, description="Add direct repair cost.")
     restoration: RestorationModel = Field(default_factory=RestorationModel)
     repair: RepairCostModel = Field(default_factory=RepairCostModel)
+    hazard_overrides: dict[str, HazardSeverity] = Field(
+        default_factory=_default_hazard_severity,
+        description="Per-hazard restoration/repair overrides, keyed by hzrd "
+                    "hazard key. Hazards absent here use the global values.",
+    )
     model_version: str = Field(MODEL_VERSION)
+
+    def severity_for(self, hazard: str | None) -> tuple[RestorationModel, RepairCostModel]:
+        """Resolve ``(restoration, repair)`` for one hazard, with fallback."""
+        override = self.hazard_overrides.get(hazard) if hazard else None
+        if override is None:
+            return self.restoration, self.repair
+        return (
+            override.restoration or self.restoration,
+            override.repair or self.repair,
+        )

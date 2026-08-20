@@ -94,6 +94,46 @@ def _default_overrides() -> dict[str, ImpactFunctions]:
         "ice|transmission|overhead_line|*": ImpactFunctions(
             fragility=FragilityCurve(median=0.45, beta=0.35),
         ),
+        # --- Flood -------------------------------------------------------
+        # Flood vulnerability is governed by ELEVATION RELATIVE TO GRADE, not
+        # by how exposed the asset is to weather. That inverts the usual
+        # ordering: overhead lines — the most wind/ice fragile asset class —
+        # are the most flood-RESISTANT, because the conductors are metres in
+        # the air. Only an extreme index (foundation scour / structure
+        # washout) takes a line out.
+        "flood|transmission|overhead_line|*": ImpactFunctions(
+            fragility=FragilityCurve(median=0.88, beta=0.45),
+            derate=PiecewiseCurve(breakpoints=[(0.0, 0.0), (0.8, 0.0), (1.0, 0.25)]),
+        ),
+        # Substations are the canonical flood casualty: grade-level
+        # transformers, switchgear and control houses, plus below-grade
+        # cable vaults. Wet equipment is de-energized immediately.
+        "flood|transmission|substation|*": ImpactFunctions(
+            fragility=FragilityCurve(median=0.40, beta=0.35),
+            derate=PiecewiseCurve(breakpoints=[(0.0, 0.0), (0.3, 0.0), (1.0, 0.9)]),
+        ),
+        # Thermal generation is sited on rivers/coast for cooling water, so
+        # the fleet is structurally flood-exposed.
+        "flood|generation|*|*": ImpactFunctions(
+            fragility=FragilityCurve(median=0.50, beta=0.40),
+            derate=PiecewiseCurve(breakpoints=[(0.0, 0.0), (0.4, 0.0), (1.0, 0.8)]),
+        ),
+        # Ground-mounted battery enclosures and pad inverters sit at grade.
+        "flood|der|bess|*": ImpactFunctions(
+            fragility=FragilityCurve(median=0.42, beta=0.35),
+            derate=PiecewiseCurve(breakpoints=[(0.0, 0.0), (0.3, 0.0), (1.0, 0.9)]),
+        ),
+        "flood|lng|lng_terminal|*": ImpactFunctions(
+            fragility=FragilityCurve(median=0.50, beta=0.40),
+            flow=PiecewiseCurve(breakpoints=[(0.0, 0.0), (0.4, 0.0), (1.0, 0.8)]),
+        ),
+        # Buried pipe is protected from inundation itself; the real failure
+        # modes are scour at water crossings and buoyancy uplift, so it is much
+        # less fragile than surface plant but not immune.
+        "flood|transmission|pipeline_segment|*": ImpactFunctions(
+            fragility=FragilityCurve(median=0.75, beta=0.45),
+            flow=PiecewiseCurve(breakpoints=[(0.0, 0.0), (0.6, 0.0), (1.0, 0.5)]),
+        ),
     }
 
 

@@ -63,12 +63,17 @@ class LossPipeline:
         if impact.empty:
             return self._empty()
 
-        # per-asset mean daily outage → annual frequency
+        # Perils are simulated separately: an asset exposed to both wind and
+        # flood accumulates BOTH event streams, and each carries its own
+        # restoration duration and repair cost. Averaging the outage
+        # probability across hazards (the single-peril shortcut) would both
+        # understate frequency and force one severity on every peril.
+        hazards = (
+            [h for h in impact["hazard"].dropna().unique()]
+            if "hazard" in impact.columns else [None]
+        )
         freq_by_asset = impact.groupby("asset_id")["outage_probability"].mean()
         asset_ids = list(freq_by_asset.index)
-        frequency = cfg.frequency_scale * kernels.annual_event_frequency(
-            freq_by_asset.to_numpy(), cap=cfg.frequency_cap_per_year,
-        )
 
         reg = registry.set_index("asset_id")
         capacity = pd.to_numeric(
@@ -85,17 +90,41 @@ class LossPipeline:
             lmp = np.full(len(asset_ids), cfg.lmp_usd_mwh, dtype=np.float64)
 
         rng = np.random.default_rng(cfg.seed)
-        matrix = kernels.simulate_annual_losses(
-            frequency, capacity, n_sims=cfg.n_sims, lmp_usd_mwh=lmp,
-            restoration_median_h=cfg.restoration.median_hours,
-            restoration_beta=cfg.restoration.beta,
-            restoration_max_h=cfg.restoration.max_hours,
-            repair_fixed_usd=cfg.repair.fixed_usd,
-            repair_per_mw_usd=cfg.repair.per_mw_usd,
-            include_lost_revenue=cfg.include_lost_revenue,
-            include_repair_cost=cfg.include_repair_cost,
-            rng=rng, severity_cov=cfg.severity_cov,
-        )
+        index_of = {aid: i for i, aid in enumerate(asset_ids)}
+        matrix = np.zeros((cfg.n_sims, len(asset_ids)), dtype=np.float64)
+        frequency = np.zeros(len(asset_ids), dtype=np.float64)
+
+        for hazard in hazards:
+            sub = (
+                impact[impact["hazard"] == hazard]
+                if hazard is not None and "hazard" in impact.columns
+                else impact
+            )
+            if sub.empty:
+                continue
+            freq_h = sub.groupby("asset_id")["outage_probability"].mean()
+            cols = np.array([index_of[a] for a in freq_h.index], dtype=np.int64)
+            freq_vec = cfg.frequency_scale * kernels.annual_event_frequency(
+                freq_h.to_numpy(), cap=cfg.frequency_cap_per_year,
+            )
+            frequency[cols] += freq_vec
+
+            restoration, repair = cfg.severity_for(hazard)
+            peril = kernels.simulate_annual_losses(
+                freq_vec, capacity[cols], n_sims=cfg.n_sims, lmp_usd_mwh=lmp[cols],
+                restoration_median_h=restoration.median_hours,
+                restoration_beta=restoration.beta,
+                restoration_max_h=restoration.max_hours,
+                repair_fixed_usd=repair.fixed_usd,
+                repair_per_mw_usd=repair.per_mw_usd,
+                include_lost_revenue=cfg.include_lost_revenue,
+                include_repair_cost=cfg.include_repair_cost,
+                rng=rng, severity_cov=cfg.severity_cov,
+            )
+            matrix[:, cols] += peril
+
+        # Total annual frequency is capped once, after perils are summed.
+        frequency = np.minimum(frequency, cfg.frequency_cap_per_year)
         portfolio = matrix.sum(axis=1)
         run_id = uuid.uuid4().hex
 
