@@ -333,6 +333,53 @@ def allocation_rates(
 
 
 @main.group()
+def calibrate() -> None:
+    """Calibration: fit the loss model's parameters to observed experience."""
+
+
+@calibrate.command("fit")
+@click.option("--events", "events_path", type=click.Path(exists=True), required=True,
+              help="Observed-events parquet/CSV (loss_usd, outage_hours per event).")
+@click.option("--exposure-years", type=float, required=True,
+              help="Total asset-years the events were observed over.")
+@click.option("--impact", "impact_path", type=click.Path(exists=True), default=None,
+              help="impact.asset_impact parquet (enables frequency_scale fit).")
+@click.option("--min-events", type=int, default=5)
+@click.option("--output-dir", type=click.Path(), default="out/calibration_run")
+def calibrate_fit(
+    events_path: str, exposure_years: float, impact_path: str | None,
+    min_events: int, output_dir: str,
+) -> None:
+    """Fit frequency + severity params to observed events; write fitted config + GoF."""
+    import json
+
+    import pandas as pd
+
+    from rsk.calibration.config import CalibrationConfig
+    from rsk.calibration.pipeline import CalibrationPipeline
+
+    reader = pd.read_parquet if events_path.endswith(".parquet") else pd.read_csv
+    events = reader(events_path)
+    impact = pd.read_parquet(impact_path) if impact_path else None
+
+    res = CalibrationPipeline(CalibrationConfig(min_events=min_events)).run(
+        events, exposure_years, impact=impact,
+    )
+    out = Path(output_dir) / "calibration"
+    out.mkdir(parents=True, exist_ok=True)
+    res.parameters.to_parquet(out / "parameters.parquet", index=False)
+    res.fit_report.to_parquet(out / "fit_report.parquet", index=False)
+    (out / "fitted_config.json").write_text(res.fitted_config.model_dump_json(indent=2))
+    (out / "values.json").write_text(json.dumps(res.values, indent=2, default=float))
+    v = res.values
+    click.echo(
+        f"fit {int(v['n_events'])} events (exposure {exposure_years:g} yr) -> "
+        f"freq_scale {v['frequency_scale']:.2f} · median {v['fitted_median_h']:.1f}h "
+        f"· beta {v['fitted_beta']:.2f} · sev_cov {v['fitted_severity_cov']:.2f} -> {out}"
+    )
+
+
+@main.group()
 def viz() -> None:
     """Visualization: render / serve the exposure dashboard."""
 
