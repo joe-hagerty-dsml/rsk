@@ -61,7 +61,7 @@ class MetricsPipeline:
 
         # headline summary
         values: dict[str, float] = {"AAL": kernels.aal(samples)}
-        for rp, loss in zip(cfg.return_periods, rp_losses):
+        for rp, loss in zip(cfg.return_periods, rp_losses, strict=False):
             values[f"RP{int(rp)}_loss"] = float(loss)
         values[f"PML_{int(cfg.pml_return_period)}"] = kernels.pml(
             samples, cfg.pml_return_period,

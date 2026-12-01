@@ -15,10 +15,10 @@ import uuid
 
 import numpy as np
 import pandas as pd
+
 from hazard_platform.foundation.uncertainty.confidence import (
     default_hazard_confidence,
 )
-
 from rsk.fragility import kernels
 from rsk.fragility.config import FragilityConfig
 from rsk.fragility.schemas import ASSET_IMPACT_SCHEMA

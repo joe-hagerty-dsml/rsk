@@ -1,0 +1,23 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install ruff
+        run: pip install ruff==0.17.6
+      - name: Lint
+        run: ruff check src tests
+  # Tests require the hzrd hazard platform plus h3/plotly. Enable once hzrd
+  # is published:
+  #   pip install "hazard-platform @ git+https://github.com/joe-hagerty-dsml/hzrd.git"
+  #   pytest -q

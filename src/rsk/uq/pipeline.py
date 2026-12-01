@@ -78,7 +78,7 @@ class UQPipeline:
 
         # a model evaluation = build a loss config, run it, return the metric
         def _eval(pvec: np.ndarray) -> float:
-            cfg_i = self._apply(base, dict(zip(params, pvec)))
+            cfg_i = self._apply(base, dict(zip(params, pvec, strict=False)))
             samples = LossPipeline(cfg_i).run(impact, registry).portfolio_samples
             return _metric_of(samples, cfg.metric, rp)
 
@@ -106,7 +106,7 @@ class UQPipeline:
                                      run_id=run_id)[_cols(CONVERGENCE_SCHEMA)]
 
         # 2) tornado — perturb each driver ± around its base/mid value
-        mid = {p: 0.5 * (b[0] + b[1]) for p, b in zip(params, bounds)}
+        mid = {p: 0.5 * (b[0] + b[1]) for p, b in zip(params, bounds, strict=False)}
         rows = []
         for p in params:
             lo_v = {**mid, p: mid[p] * (1 - cfg.tornado_perturbation)}

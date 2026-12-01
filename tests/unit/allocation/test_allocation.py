@@ -6,8 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rsk.allocation import AllocationConfig, AllocationPipeline
-from rsk.allocation import kernels
+from rsk.allocation import AllocationConfig, AllocationPipeline, kernels
 from rsk.allocation.schemas import ASSET_RATE_SCHEMA, SUMMARY_SCHEMA
 from rsk.loss import LossConfig, LossPipeline
 

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from hazard_platform.schemas._registry import get_schema, list_schemas
-
 import rsk.assets.contracts  # noqa: F401  (registers schemas)
+from hazard_platform.schemas._registry import get_schema, list_schemas
 
 
 class TestAssetSchemaRegistration:

@@ -21,8 +21,9 @@ from __future__ import annotations
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from hazard_platform.viz.interactive import _default_center, figure_to_html
 from shapely import wkt as _wkt
+
+from hazard_platform.viz.interactive import _default_center, figure_to_html
 
 _MAP_STYLE = "carto-positron"
 _TEMPLATE = "plotly_white"

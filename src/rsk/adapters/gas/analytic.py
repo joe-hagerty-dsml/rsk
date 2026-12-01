@@ -33,7 +33,7 @@ class GasFlowAdapter(SimAdapter):
         """Build the gas supply/pipe view from gas-domain assets."""
         net = build_asset_network(registry, domain=self.domain)
         self._supply_cap = dict(
-            zip(net.generators["asset_id"], net.generators["capacity_mw"])
+            zip(net.generators["asset_id"], net.generators["capacity_mw"], strict=False)
         )
         self._pipe_ids = set(net.lines["asset_id"])
         self._snapshot: pd.DataFrame | None = None

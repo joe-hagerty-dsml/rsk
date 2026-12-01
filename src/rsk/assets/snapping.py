@@ -63,7 +63,7 @@ def _candidate_cells_for_line(
     vertex_cells = [h3.latlng_to_cell(lat, lon, resolution) for lon, lat in coords]
     cells: list[str] = []
     seen: set[str] = set()
-    for a, b in zip(vertex_cells, vertex_cells[1:]):
+    for a, b in zip(vertex_cells, vertex_cells[1:], strict=False):
         try:
             path = h3.grid_path_cells(a, b)
         except Exception:

@@ -27,7 +27,7 @@ class MockSimAdapter(SimAdapter):
     ) -> AssetNetwork:
         net = build_asset_network(registry, domain=self.domain)
         self._capacity = dict(
-            zip(net.generators["asset_id"], net.generators["capacity_mw"])
+            zip(net.generators["asset_id"], net.generators["capacity_mw"], strict=False)
         )
         self._snapshot: pd.DataFrame | None = None
         return net

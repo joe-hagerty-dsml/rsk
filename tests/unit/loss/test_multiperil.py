@@ -15,7 +15,6 @@ from rsk.loss.config import (
     HazardSeverity,
     LossConfig,
     RepairCostModel,
-    RestorationModel,
 )
 from rsk.loss.pipeline import LossPipeline
 

@@ -66,7 +66,6 @@ def assets_ingest(
         bbox_for_state,
         recommend_h3_resolution,
     )
-
     from rsk.assets.pipeline import AssetRegistryPipeline
     from rsk.config.loader import load_asset_config
 

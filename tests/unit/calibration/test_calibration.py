@@ -11,8 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rsk.calibration import CalibrationConfig, CalibrationPipeline
-from rsk.calibration import kernels, observations
+from rsk.calibration import CalibrationConfig, CalibrationPipeline, kernels, observations
 from rsk.calibration.schemas import FIT_REPORT_SCHEMA, PARAMETERS_SCHEMA
 from rsk.loss import LossConfig
 

@@ -18,6 +18,7 @@ import logging
 from abc import ABC, abstractmethod
 
 import pandas as pd
+
 from hazard_platform.sources.cache import SourceCache
 
 logger = logging.getLogger(__name__)

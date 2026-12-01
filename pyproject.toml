@@ -47,3 +47,16 @@ markers = [
     "sim: Tests requiring an optional simulator extra (sim-power, ...)",
 ]
 pythonpath = ["src"]
+
+[tool.ruff]
+# Matched to the code as written: this repo favours long, descriptive
+# expressions in the risk chain, and its longest existing line is 107 chars.
+line-length = 110
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["rsk", "hazard_platform"]
