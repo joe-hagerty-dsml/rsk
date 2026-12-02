@@ -24,11 +24,19 @@ and the hazard producer (`run_one_state`). `hzrd` is unaware of `rsk`.
 src/rsk/
   assets/         # asset registry + H3 grid snapping (HIFLD/GPPD sources)
   fragility/      # vulnerability curves: hazard index → asset impact
-  adapters/       # network sim adapters (mock / pandapower / gas)
+  loss/           # compound-Poisson frequency/severity simulation
+  dependence/     # spatial correlation + Gaussian / t copula reordering
+  metrics/        # AAL, EP curve, return-period loss, PML, VaR, TVaR
+  capital/        # economic capital and cost-of-capital charge
+  allocation/     # Euler risk contributions, analytical marginal AAL
+  uq/             # Monte-Carlo error, bootstrap CI, Sobol sensitivity
+  calibration/    # MLE fitting and goodness-of-fit diagnostics
+  reliability/    # unserved energy and its cost
+  price_risk/     # LMP scenarios and revenue-at-risk
   market/         # LMP providers + economic exposure
+  adapters/       # network sim adapters (mock / pandapower / gas)
   viz/            # exposure report + interactive Dash dashboard
   orchestration/  # runner: drive hzrd hazards → risk-decoration chain
-  # (roadmap) loss/ metrics/ capital/ dependence/ price_risk/ reliability/
 ```
 
 ## Dev setup
