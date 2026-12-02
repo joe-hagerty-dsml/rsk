@@ -63,7 +63,8 @@ class MarketExposurePipeline:
 
         df = impact_df.merge(
             registry[["asset_id", "capacity_mw"]].drop_duplicates("asset_id"),
-            on="asset_id", how="left",
+            on="asset_id",
+            how="left",
         )
         capacity = pd.to_numeric(df["capacity_mw"], errors="coerce").to_numpy(dtype=np.float64)
         outage = df["outage_probability"].to_numpy(dtype=np.float64)
@@ -71,41 +72,47 @@ class MarketExposurePipeline:
         lmp = provider.daily_lmp(df[date_col])
 
         energy = kernels.energy_at_risk_mwh(
-            capacity, outage, derate, self.config.hours_at_risk_per_day,
+            capacity,
+            outage,
+            derate,
+            self.config.hours_at_risk_per_day,
         )
         risk = kernels.dollar_risk(energy, lmp)
         w = self.config.reliability_weights
         reliability = kernels.reliability_score(
-            outage, derate, w_outage=w.outage, w_derate=w.derate,
+            outage,
+            derate,
+            w_outage=w.outage,
+            w_derate=w.derate,
         )
 
-        hazard = (
-            df["hazard"] if "hazard" in df.columns
-            else pd.Series(["unknown"] * len(df))
-        )
+        hazard = df["hazard"] if "hazard" in df.columns else pd.Series(["unknown"] * len(df))
         run_id = uuid.uuid4().hex
-        out = pd.DataFrame({
-            "asset_id": df["asset_id"].to_numpy(),
-            "date": df[date_col].to_numpy(),
-            "hazard": hazard.to_numpy(),
-            "capacity_mw": capacity,
-            "outage_probability": outage,
-            "derate_fraction": derate,
-            "energy_at_risk_mwh": energy,
-            "lmp_usd_mwh": lmp,
-            "dollar_risk": risk,
-            "reliability_score": reliability,
-            "canonical_crs": _CANONICAL_CRS,
-            "source": "market",
-            "quality_flag": "ok",
-            "model_version": self.model_version,
-            "config_version": self._config_version(),
-            "run_id": run_id,
-            "processing_timestamp": pd.Timestamp.now("UTC"),
-        })
+        out = pd.DataFrame(
+            {
+                "asset_id": df["asset_id"].to_numpy(),
+                "date": df[date_col].to_numpy(),
+                "hazard": hazard.to_numpy(),
+                "capacity_mw": capacity,
+                "outage_probability": outage,
+                "derate_fraction": derate,
+                "energy_at_risk_mwh": energy,
+                "lmp_usd_mwh": lmp,
+                "dollar_risk": risk,
+                "reliability_score": reliability,
+                "canonical_crs": _CANONICAL_CRS,
+                "source": "market",
+                "quality_flag": "ok",
+                "model_version": self.model_version,
+                "config_version": self._config_version(),
+                "run_id": run_id,
+                "processing_timestamp": pd.Timestamp.now("UTC"),
+            }
+        )
         logger.info(
             "market: %d asset-days, total $%.0f at risk",
-            len(out), float(out["dollar_risk"].sum()),
+            len(out),
+            float(out["dollar_risk"].sum()),
         )
         return out[_exposure_columns()].reset_index(drop=True)
 

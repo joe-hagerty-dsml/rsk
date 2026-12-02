@@ -13,16 +13,27 @@ class TestImpactSchemaRegistration:
     def test_impact_fields(self):
         names = [f.name for f in get_schema("impact", "asset_impact").fields]
         for col in (
-            "asset_id", "date", "hazard", "asset_hazard_index",
-            "outage_probability", "derate_fraction", "flow_reduction",
-            "coverage", "impact_confidence",
+            "asset_id",
+            "date",
+            "hazard",
+            "asset_hazard_index",
+            "outage_probability",
+            "derate_fraction",
+            "flow_reduction",
+            "coverage",
+            "impact_confidence",
         ):
             assert col in names
 
     def test_impact_metadata_envelope(self):
         names = [f.name for f in get_schema("impact", "asset_impact").fields]
         for col in (
-            "canonical_crs", "source", "quality_flag", "model_version",
-            "config_version", "run_id", "processing_timestamp",
+            "canonical_crs",
+            "source",
+            "quality_flag",
+            "model_version",
+            "config_version",
+            "run_id",
+            "processing_timestamp",
         ):
             assert col in names

@@ -69,7 +69,8 @@ class AssetRegistryPipeline:
         xref = self._build_xref(registry, run_id, config_version, ts)
         logger.info(
             "asset registry: %d assets, %d asset/cell pairs",
-            len(registry), len(xref),
+            len(registry),
+            len(xref),
         )
         return {"asset_registry": registry, "asset_h3_xref": xref}
 
@@ -78,28 +79,38 @@ class AssetRegistryPipeline:
         flags = self.config.sources
         readers = []
         if flags.hifld:
-            readers.append(HIFLDReader(
-                cache=cache,
-                download=self.config.download_sources,
-                services=self.config.hifld_services,
-            ))
+            readers.append(
+                HIFLDReader(
+                    cache=cache,
+                    download=self.config.download_sources,
+                    services=self.config.hifld_services,
+                )
+            )
         if flags.wri_gppd:
-            readers.append(WRIGlobalPowerPlantReader(
-                cache=cache, download=self.config.download_sources,
-            ))
+            readers.append(
+                WRIGlobalPowerPlantReader(
+                    cache=cache,
+                    download=self.config.download_sources,
+                )
+            )
         # PUDL / EIA-860 / PHMSA / OSM readers land in later phases.
 
         frames = [r.read(bbox) for r in readers]
         frames = [f for f in frames if not f.empty]
         if not frames:
             from rsk.assets.sources.base import empty_asset_frame
+
             return empty_asset_frame()
         merged = pd.concat(frames, ignore_index=True)
         # Source-prefixed ids are already unique; guard against repeats.
         return merged.drop_duplicates(subset="asset_id").reset_index(drop=True)
 
     def _build_registry(
-        self, raw: pd.DataFrame, run_id: str, config_version: str, ts,
+        self,
+        raw: pd.DataFrame,
+        run_id: str,
+        config_version: str,
+        ts,
     ) -> pd.DataFrame:
         df = raw.copy()
         bins = self.config.voltage_bins
@@ -116,7 +127,11 @@ class AssetRegistryPipeline:
         return df[_registry_columns()].reset_index(drop=True)
 
     def _build_xref(
-        self, registry: pd.DataFrame, run_id: str, config_version: str, ts,
+        self,
+        registry: pd.DataFrame,
+        run_id: str,
+        config_version: str,
+        ts,
     ) -> pd.DataFrame:
         cfg = self.config
         records: list[dict] = []
@@ -125,11 +140,14 @@ class AssetRegistryPipeline:
                 geom = shapely_wkt.loads(asset["geometry_wkt"])
             except Exception as exc:  # pragma: no cover - malformed wkt guard
                 logger.warning(
-                    "skip asset %s: bad geometry (%s)", asset["asset_id"], exc,
+                    "skip asset %s: bad geometry (%s)",
+                    asset["asset_id"],
+                    exc,
                 )
                 continue
             pairs = snap_geometry(
-                geom, cfg.h3_resolution,
+                geom,
+                cfg.h3_resolution,
                 computation_crs=cfg.computation_crs,
                 min_weight=cfg.min_weight,
             )

@@ -9,8 +9,10 @@ _EARTH_KM = 6371.0
 
 
 def haversine_km(
-    lat1: NDArray[np.float64], lon1: NDArray[np.float64],
-    lat2: NDArray[np.float64], lon2: NDArray[np.float64],
+    lat1: NDArray[np.float64],
+    lon1: NDArray[np.float64],
+    lat2: NDArray[np.float64],
+    lon2: NDArray[np.float64],
 ) -> NDArray[np.float64]:
     """Great-circle distance (km) between broadcastable lat/lon arrays."""
     la1, lo1, la2, lo2 = map(np.radians, (lat1, lon1, lat2, lon2))
@@ -21,7 +23,9 @@ def haversine_km(
 
 
 def spatial_correlation(
-    lats: NDArray[np.float64], lons: NDArray[np.float64], length_km: float,
+    lats: NDArray[np.float64],
+    lons: NDArray[np.float64],
+    length_km: float,
 ) -> NDArray[np.float64]:
     """Exponential spatial correlation matrix ``exp(-dist/length)`` (PSD)."""
     lat = np.asarray(lats, dtype=np.float64)
@@ -51,7 +55,8 @@ def _cholesky_psd(corr: NDArray[np.float64], jitter: float) -> NDArray[np.float6
 
 
 def _reorder_to_scores(
-    asset_samples: NDArray[np.float64], scores: NDArray[np.float64],
+    asset_samples: NDArray[np.float64],
+    scores: NDArray[np.float64],
 ) -> NDArray[np.float64]:
     """Permute each asset's sorted samples to follow ``scores``' per-column rank."""
     out = np.empty_like(asset_samples)

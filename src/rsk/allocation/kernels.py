@@ -17,7 +17,8 @@ from numpy.typing import NDArray
 
 
 def euler_tvar_allocation(
-    asset_samples: NDArray[np.float64], alpha: float,
+    asset_samples: NDArray[np.float64],
+    alpha: float,
 ) -> NDArray[np.float64]:
     """Per-asset co-TVaR ``E[Lᵢ | L_portfolio ≥ VaRα]`` (sums to portfolio TVaRα)."""
     x = np.asarray(asset_samples, dtype=np.float64)
@@ -32,7 +33,9 @@ def euler_tvar_allocation(
 
 
 def euler_var_allocation(
-    asset_samples: NDArray[np.float64], alpha: float, band: float = 0.01,
+    asset_samples: NDArray[np.float64],
+    alpha: float,
+    band: float = 0.01,
 ) -> NDArray[np.float64]:
     """Per-asset co-VaR ``E[Lᵢ | L_portfolio ≈ VaRα]`` (mean over a quantile band)."""
     x = np.asarray(asset_samples, dtype=np.float64)
@@ -48,7 +51,7 @@ def euler_var_allocation(
 
 def expected_duration_h(median_hours: float, beta: float) -> float:
     """Mean of the lognormal restoration duration = median·exp(β²/2)."""
-    return float(median_hours * np.exp(0.5 * beta ** 2))
+    return float(median_hours * np.exp(0.5 * beta**2))
 
 
 def analytical_marginal_aal(
@@ -75,7 +78,7 @@ def analytical_marginal_aal(
     e_sev = lr * cap * e_duration_h * lmp + rc * repair_per_mw_usd * cap
     return {
         "aal": lam * e_sev,
-        "d_frequency": e_sev,                                        # ∂AAL/∂λ
+        "d_frequency": e_sev,  # ∂AAL/∂λ
         "d_capacity": lam * (lr * e_duration_h * lmp + rc * repair_per_mw_usd),
-        "d_lmp": lam * lr * cap * e_duration_h,                      # ∂AAL/∂LMP
+        "d_lmp": lam * lr * cap * e_duration_h,  # ∂AAL/∂LMP
     }

@@ -24,7 +24,7 @@ class DependenceResult:
     portfolio_samples: np.ndarray
     correlated_portfolio_loss: pd.DataFrame
     tail_comparison: pd.DataFrame
-    asset_samples: np.ndarray = None   # correlated per-asset matrix (for allocation)
+    asset_samples: np.ndarray = None  # correlated per-asset matrix (for allocation)
 
 
 def _cols(schema) -> list[str]:
@@ -70,24 +70,24 @@ class DependencePipeline:
         corr = self._correlation(asset_ids, registry, n_assets)
         rng = np.random.default_rng(cfg.seed)
         if cfg.copula == "t":
-            correlated = kernels.t_copula_reorder(
-                samples, corr, rng, cfg.t_df, jitter=cfg.jitter)
+            correlated = kernels.t_copula_reorder(samples, corr, rng, cfg.t_df, jitter=cfg.jitter)
         else:
-            correlated = kernels.gaussian_copula_reorder(
-                samples, corr, rng, jitter=cfg.jitter)
+            correlated = kernels.gaussian_copula_reorder(samples, corr, rng, jitter=cfg.jitter)
 
         indep_port = samples.sum(axis=1)
         corr_port = correlated.sum(axis=1)
         run_id = uuid.uuid4().hex
 
         n_sims = corr_port.shape[0]
-        cpl = pd.DataFrame({
-            "sim_id": np.arange(n_sims, dtype=np.int64),
-            "annual_loss_usd": corr_port,
-        })
-        cpl = stamp_envelope(cpl, source="dependence",
-                             model_version=self.model_version, config=cfg,
-                             run_id=run_id)[_cols(CORRELATED_LOSS_SCHEMA)]
+        cpl = pd.DataFrame(
+            {
+                "sim_id": np.arange(n_sims, dtype=np.int64),
+                "annual_loss_usd": corr_port,
+            }
+        )
+        cpl = stamp_envelope(
+            cpl, source="dependence", model_version=self.model_version, config=cfg, run_id=run_id
+        )[_cols(CORRELATED_LOSS_SCHEMA)]
 
         rows = []
         for name, i_val, c_val in [
@@ -96,18 +96,27 @@ class DependencePipeline:
             ("VaR_0.99", np.percentile(indep_port, 99), np.percentile(corr_port, 99)),
             ("TVaR_0.99", _tvar(indep_port, 0.99), _tvar(corr_port, 0.99)),
         ]:
-            rows.append({"metric": name, "independent_usd": float(i_val),
-                         "correlated_usd": float(c_val),
-                         "uplift_ratio": float(c_val / i_val) if i_val else 1.0})
+            rows.append(
+                {
+                    "metric": name,
+                    "independent_usd": float(i_val),
+                    "correlated_usd": float(c_val),
+                    "uplift_ratio": float(c_val / i_val) if i_val else 1.0,
+                }
+            )
         comparison = stamp_envelope(
-            pd.DataFrame(rows), source="dependence",
-            model_version=self.model_version, config=cfg, run_id=run_id,
+            pd.DataFrame(rows),
+            source="dependence",
+            model_version=self.model_version,
+            config=cfg,
+            run_id=run_id,
         )[_cols(TAIL_COMPARISON_SCHEMA)]
 
         logger.info(
             "dependence: PML250 uplift ×%.2f (indep $%.0f → corr $%.0f)",
             _pml(corr_port, 250) / max(_pml(indep_port, 250), 1.0),
-            _pml(indep_port, 250), _pml(corr_port, 250),
+            _pml(indep_port, 250),
+            _pml(corr_port, 250),
         )
         return DependenceResult(corr_port, cpl, comparison, asset_samples=correlated)
 

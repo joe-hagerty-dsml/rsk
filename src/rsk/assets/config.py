@@ -72,7 +72,9 @@ class AssetRegistryConfig(BaseModel):
     """Root config for the asset registry pipeline."""
 
     h3_resolution: int = Field(
-        9, ge=0, le=15,
+        9,
+        ge=0,
+        le=15,
         description="Resolution assets are snapped to; match the grid's fine res.",
     )
     parent_resolutions: list[int] = Field(
@@ -80,7 +82,8 @@ class AssetRegistryConfig(BaseModel):
         description="Parent H3 resolutions added to the xref for roll-ups.",
     )
     line_densify_m: float = Field(
-        250.0, gt=0,
+        250.0,
+        gt=0,
         description="Vertex spacing (m) used to densify lines before snapping.",
     )
     computation_crs: str = Field(
@@ -88,7 +91,8 @@ class AssetRegistryConfig(BaseModel):
         description="Equal-area CRS for line-length / polygon-area weighting.",
     )
     min_weight: float = Field(
-        1e-4, ge=0.0,
+        1e-4,
+        ge=0.0,
         description="Drop asset/cell pairs whose normalized weight is below this.",
     )
     download_sources: bool = Field(
@@ -108,7 +112,6 @@ class AssetRegistryConfig(BaseModel):
         bad = [r for r in self.parent_resolutions if r >= self.h3_resolution]
         if bad:
             raise ValueError(
-                f"parent_resolutions {bad} must be coarser than "
-                f"h3_resolution {self.h3_resolution}"
+                f"parent_resolutions {bad} must be coarser than h3_resolution {self.h3_resolution}"
             )
         return self

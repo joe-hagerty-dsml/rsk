@@ -52,7 +52,8 @@ def _build_asset_registry(
     from rsk.assets.pipeline import AssetRegistryPipeline
 
     config = AssetRegistryConfig(
-        h3_resolution=h3_resolution, download_sources=download,
+        h3_resolution=h3_resolution,
+        download_sources=download,
     )
     tables = AssetRegistryPipeline(config=config).run(bbox=state, cache=cache)
     registry, xref = tables["asset_registry"], tables["asset_h3_xref"]
@@ -66,7 +67,9 @@ def _build_asset_registry(
 
 
 def _decorate_with_assets(
-    golds: dict[str, pd.DataFrame], xref: pd.DataFrame, out_dir: Path,
+    golds: dict[str, pd.DataFrame],
+    xref: pd.DataFrame,
+    out_dir: Path,
 ) -> None:
     """For every gold hazard, write the coverage-weighted asset-hazard table."""
     from rsk.assets.registry import inherit_hazard
@@ -113,7 +116,10 @@ def _decorate_with_impact(
         if hazard_col is None or hazard_col not in gold.columns:
             continue
         asset_hazard = inherit_hazard(
-            gold, xref, hazard_col=hazard_col, out_col="asset_hazard_index",
+            gold,
+            xref,
+            hazard_col=hazard_col,
+            out_col="asset_hazard_index",
         )
         impact = fragility.run(asset_hazard, registry, hazard=hazard)
         path = impact_dir / f"{hazard}.parquet"
@@ -168,6 +174,7 @@ def _market_lmp_provider(iso, start, end):
             GridStatusLMPProvider,
             gridstatus_available,
         )
+
         if not gridstatus_available():
             logger.warning("market: iso set but 'market' extra missing; flat default")
             return None
@@ -204,7 +211,9 @@ def _decorate_with_market(
 
 
 def _decorate_with_actuarial(
-    impacts: dict[str, pd.DataFrame], registry: pd.DataFrame, out_dir: Path,
+    impacts: dict[str, pd.DataFrame],
+    registry: pd.DataFrame,
+    out_dir: Path,
 ) -> None:
     """Run the full actuarial chain over the impact/consequence/market outputs.
 
@@ -224,8 +233,7 @@ def _decorate_with_actuarial(
     def _concat(folder: str):
         d = out_dir / folder
         files = sorted(d.glob("*.parquet")) if d.exists() else []
-        return (pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
-                if files else None)
+        return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True) if files else None
 
     def _write(folder: str, name: str, df):
         d = out_dir / folder
@@ -266,7 +274,10 @@ def _decorate_with_actuarial(
 
     # allocation / rate-making on the correlated (tail-consistent) per-asset matrix
     alloc = AllocationPipeline().run(
-        loss, registry, loss_config=loss_cfg, market=market,
+        loss,
+        registry,
+        loss_config=loss_cfg,
+        market=market,
         asset_samples=dep.asset_samples,
     )
     _write("allocation", "asset_rate", alloc.asset_rate)
@@ -274,7 +285,8 @@ def _decorate_with_actuarial(
 
     logger.info(
         "actuarial: AAL $%.0f, PML250 $%.0f (corr), SCR $%.0f, total premium $%.0f",
-        metrics.values.get("AAL", 0.0), metrics.values.get("PML_250", 0.0),
+        metrics.values.get("AAL", 0.0),
+        metrics.values.get("PML_250", 0.0),
         capital.values.get("solvency_capital_requirement", 0.0),
         alloc.values.get("total_technical_premium", 0.0),
     )
@@ -312,7 +324,8 @@ def _render_exposure_dashboard(out_dir: Path) -> None:
         from rsk.viz.exposure import exposure_report_html
 
         html = exposure_report_html(
-            registry, impact,
+            registry,
+            impact,
             exposure=exposure if not exposure.empty else None,
             consequence=consequence if not consequence.empty else None,
             ep_curve=ep_curve if not ep_curve.empty else None,
@@ -355,8 +368,14 @@ def run_state(
 
     # 1) hzrd produces gold hazard parquet (no L4 flags — rsk does the risk chain).
     run_one_state(
-        state, start=start, end=end, h3_resolution=h3res, cache=cache,
-        output_dir=output_dir, max_cells=max_cells, render_viz=False,
+        state,
+        start=start,
+        end=end,
+        h3_resolution=h3res,
+        cache=cache,
+        output_dir=output_dir,
+        max_cells=max_cells,
+        render_viz=False,
     )
 
     # 2) read gold hazards back.

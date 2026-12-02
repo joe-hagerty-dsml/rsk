@@ -51,7 +51,11 @@ class GridStatusLMPProvider:
         self._daily = self._fetch_daily(iso, start, end, market)
 
     def _fetch_daily(
-        self, iso: str, start: _dt.date, end: _dt.date, market: str,
+        self,
+        iso: str,
+        start: _dt.date,
+        end: _dt.date,
+        market: str,
     ) -> dict:
         try:
             iso_obj = gridstatus.get_iso(iso)

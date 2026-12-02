@@ -55,9 +55,7 @@ def snap_point(lat: float, lon: float, resolution: int) -> list[tuple[str, float
     return [(h3.latlng_to_cell(lat, lon, resolution), 1.0)]
 
 
-def _candidate_cells_for_line(
-    line: LineString, resolution: int
-) -> list[str]:
+def _candidate_cells_for_line(line: LineString, resolution: int) -> list[str]:
     """Cells the line plausibly crosses: vertex cells joined by H3 grid paths."""
     coords = list(line.coords)
     vertex_cells = [h3.latlng_to_cell(lat, lon, resolution) for lon, lat in coords]
@@ -126,10 +124,7 @@ def _candidate_cells_for_polygon(poly: Polygon, resolution: int) -> list[str]:
     any cell whose hexagon actually intersects the polygon.
     """
     lats_lons = [(lat, lon) for lon, lat in poly.exterior.coords]
-    holes = [
-        [(lat, lon) for lon, lat in ring.coords]
-        for ring in poly.interiors
-    ]
+    holes = [[(lat, lon) for lon, lat in ring.coords] for ring in poly.interiors]
     h3_poly = h3.LatLngPoly(lats_lons, *holes)
     interior = set(h3.polygon_to_cells(h3_poly, resolution))
 
@@ -202,13 +197,17 @@ def snap_geometry(
         return snap_point(geom.y, geom.x, resolution)
     if gtype == "LineString":
         return snap_line(
-            list(geom.coords), resolution,
-            computation_crs=computation_crs, min_weight=min_weight,
+            list(geom.coords),
+            resolution,
+            computation_crs=computation_crs,
+            min_weight=min_weight,
         )
     if gtype == "Polygon":
         return snap_polygon(
-            list(geom.exterior.coords), resolution,
-            computation_crs=computation_crs, min_weight=min_weight,
+            list(geom.exterior.coords),
+            resolution,
+            computation_crs=computation_crs,
+            min_weight=min_weight,
         )
     if gtype.startswith("Multi") or gtype == "GeometryCollection":
         merged: dict[str, float] = {}
@@ -217,8 +216,10 @@ def snap_geometry(
             if measure <= 0:
                 measure = 1.0
             for cell, w in snap_geometry(
-                part, resolution,
-                computation_crs=computation_crs, min_weight=0.0,
+                part,
+                resolution,
+                computation_crs=computation_crs,
+                min_weight=0.0,
             ):
                 merged[cell] = merged.get(cell, 0.0) + w * measure
         return _normalize(list(merged.items()), min_weight)

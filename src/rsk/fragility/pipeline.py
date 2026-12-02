@@ -72,7 +72,8 @@ class FragilityPipeline:
 
         df = asset_hazard.merge(
             registry[["asset_id", *_CLASS_COLS]].drop_duplicates("asset_id"),
-            on="asset_id", how="left",
+            on="asset_id",
+            how="left",
         )
         index = df[index_col].to_numpy(dtype=np.float64)
         outage = np.zeros(len(df), dtype=np.float64)
@@ -83,20 +84,29 @@ class FragilityPipeline:
         classes = df[_CLASS_COLS].drop_duplicates()
         for _, cls in classes.iterrows():
             funcs = self.config.resolve(
-                hazard, cls["asset_type"], cls["asset_subtype"], cls["voltage_class"],
+                hazard,
+                cls["asset_type"],
+                cls["asset_subtype"],
+                cls["voltage_class"],
             )
             mask = np.ones(len(df), dtype=bool)
             for col in _CLASS_COLS:
                 mask &= _eq_with_nan(df[col].to_numpy(), cls[col])
             sub_idx = index[mask]
             outage[mask] = kernels.outage_probability(
-                sub_idx, funcs.fragility.median, funcs.fragility.beta,
+                sub_idx,
+                funcs.fragility.median,
+                funcs.fragility.beta,
             )
             derate[mask] = kernels.derate_fraction(
-                sub_idx, funcs.derate.xs, funcs.derate.ys,
+                sub_idx,
+                funcs.derate.xs,
+                funcs.derate.ys,
             )
             flow[mask] = kernels.flow_reduction(
-                sub_idx, funcs.flow.xs, funcs.flow.ys,
+                sub_idx,
+                funcs.flow.xs,
+                funcs.flow.ys,
             )
 
         coverage = (
@@ -110,24 +120,26 @@ class FragilityPipeline:
         config_version = self._config_version()
         ts = pd.Timestamp.now("UTC")
 
-        out = pd.DataFrame({
-            "asset_id": df["asset_id"].to_numpy(),
-            "date": df[date_col].to_numpy(),
-            "hazard": hazard,
-            "asset_hazard_index": index,
-            "outage_probability": outage,
-            "derate_fraction": derate,
-            "flow_reduction": flow,
-            "coverage": coverage,
-            "impact_confidence": confidence,
-            "canonical_crs": _CANONICAL_CRS,
-            "source": "fragility",
-            "quality_flag": "ok",
-            "model_version": self.model_version,
-            "config_version": config_version,
-            "run_id": run_id,
-            "processing_timestamp": ts,
-        })
+        out = pd.DataFrame(
+            {
+                "asset_id": df["asset_id"].to_numpy(),
+                "date": df[date_col].to_numpy(),
+                "hazard": hazard,
+                "asset_hazard_index": index,
+                "outage_probability": outage,
+                "derate_fraction": derate,
+                "flow_reduction": flow,
+                "coverage": coverage,
+                "impact_confidence": confidence,
+                "canonical_crs": _CANONICAL_CRS,
+                "source": "fragility",
+                "quality_flag": "ok",
+                "model_version": self.model_version,
+                "config_version": config_version,
+                "run_id": run_id,
+                "processing_timestamp": ts,
+            }
+        )
         logger.info("fragility[%s]: %d asset-days", hazard, len(out))
         return out[_impact_columns()].reset_index(drop=True)
 

@@ -16,25 +16,29 @@ from rsk.viz import exposure
 
 @pytest.fixture
 def registry():
-    return pd.DataFrame({
-        "asset_id": ["G1", "G2", "L1"],
-        "asset_type": ["generation", "generation", "transmission"],
-        "asset_subtype": ["power_plant", "power_plant", "overhead_line"],
-        "voltage_class": [None, None, "EHV"],
-        "centroid_lat": [41.8, 41.7, 41.75],
-        "centroid_lon": [-71.4, -71.3, -71.35],
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["G1", "G2", "L1"],
+            "asset_type": ["generation", "generation", "transmission"],
+            "asset_subtype": ["power_plant", "power_plant", "overhead_line"],
+            "voltage_class": [None, None, "EHV"],
+            "centroid_lat": [41.8, 41.7, 41.75],
+            "centroid_lon": [-71.4, -71.3, -71.35],
+        }
+    )
 
 
 @pytest.fixture
 def impact():
-    return pd.DataFrame({
-        "asset_id": ["G1", "G2", "L1", "G1"],
-        "date": ["2020-01-01", "2020-01-01", "2020-01-01", "2020-01-02"],
-        "hazard": ["wind"] * 4,
-        "outage_probability": [0.8, 0.2, 0.5, 0.3],
-        "derate_fraction": [0.4, 0.0, 0.6, 0.1],
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["G1", "G2", "L1", "G1"],
+            "date": ["2020-01-01", "2020-01-01", "2020-01-01", "2020-01-02"],
+            "hazard": ["wind"] * 4,
+            "outage_probability": [0.8, 0.2, 0.5, 0.3],
+            "derate_fraction": [0.4, 0.0, 0.6, 0.1],
+        }
+    )
 
 
 @pytest.fixture
@@ -44,11 +48,13 @@ def exposure_df():
 
 @pytest.fixture
 def consequence():
-    return pd.DataFrame({
-        "date": ["2020-01-01", "2020-01-02"],
-        "hazard": ["wind", "wind"],
-        "load_not_served_mw": [98.0, 0.0],
-    })
+    return pd.DataFrame(
+        {
+            "date": ["2020-01-01", "2020-01-02"],
+            "hazard": ["wind", "wind"],
+            "load_not_served_mw": [98.0, 0.0],
+        }
+    )
 
 
 class TestFiguresReturnPlotly:
@@ -75,9 +81,7 @@ class TestFiguresReturnPlotly:
 
 class TestEmptyResilience:
     def test_empty_ranking(self):
-        fig = exposure.dollar_risk_ranking(
-            pd.DataFrame(columns=["asset_id", "dollar_risk"])
-        )
+        fig = exposure.dollar_risk_ranking(pd.DataFrame(columns=["asset_id", "dollar_risk"]))
         assert isinstance(fig, go.Figure)
 
     def test_missing_metric_consequence(self, consequence):
@@ -88,23 +92,24 @@ class TestEmptyResilience:
 class TestInfrastructureMap:
     @pytest.fixture
     def geo_registry(self):
-        return pd.DataFrame({
-            "asset_id": ["L1", "G1"],
-            "asset_type": ["transmission", "generation"],
-            "asset_subtype": ["overhead_line", "power_plant"],
-            "geometry_type": ["line", "point"],
-            "geometry_wkt": ["LINESTRING (-71.42 41.80, -71.36 41.80)",
-                             "POINT (-71.40 41.70)"],
-            "centroid_lat": [41.80, 41.70],
-            "centroid_lon": [-71.39, -71.40],
-            "capacity_mw": [None, 120.0],
-        })
+        return pd.DataFrame(
+            {
+                "asset_id": ["L1", "G1"],
+                "asset_type": ["transmission", "generation"],
+                "asset_subtype": ["overhead_line", "power_plant"],
+                "geometry_type": ["line", "point"],
+                "geometry_wkt": ["LINESTRING (-71.42 41.80, -71.36 41.80)", "POINT (-71.40 41.70)"],
+                "centroid_lat": [41.80, 41.70],
+                "centroid_lon": [-71.39, -71.40],
+                "capacity_mw": [None, 120.0],
+            }
+        )
 
     def test_lines_and_markers_present(self, geo_registry):
         fig = exposure.infrastructure_map(geo_registry)
         modes = {t.mode for t in fig.data}
-        assert "lines" in modes        # transmission line traces
-        assert "markers" in modes      # generation markers
+        assert "lines" in modes  # transmission line traces
+        assert "markers" in modes  # generation markers
         assert "Generation" in [t.name for t in fig.data]
 
     def test_lines_colored_by_exposure_bins(self, geo_registry):
@@ -117,24 +122,34 @@ class TestInfrastructureMap:
         assert "🔍 search match" in [t.name for t in fig.data]
         # recenters onto the matched asset (G1 at -71.40, 41.70)
         assert fig.layout.map.center.lat == pytest.approx(41.70, abs=1e-6)
-        assert fig.layout.map.zoom == 11      # single match -> close zoom
+        assert fig.layout.map.zoom == 11  # single match -> close zoom
 
     def test_no_highlight_when_ids_none(self, geo_registry):
         fig = exposure.infrastructure_map(geo_registry)
         assert "🔍 search match" not in [t.name for t in fig.data]
 
     def test_hazard_selector_dropdown(self):
-        reg = pd.DataFrame({
-            "asset_id": ["G1"], "asset_type": ["generation"],
-            "asset_subtype": ["power_plant"], "geometry_type": ["point"],
-            "geometry_wkt": ["POINT (-71.4 41.7)"],
-            "centroid_lat": [41.7], "centroid_lon": [-71.4], "capacity_mw": [100.0],
-        })
-        imp = pd.DataFrame({
-            "asset_id": ["G1", "G1"], "date": ["d1", "d1"],
-            "hazard": ["wind", "ice"],
-            "outage_probability": [0.8, 0.3], "derate_fraction": [0.0, 0.0],
-        })
+        reg = pd.DataFrame(
+            {
+                "asset_id": ["G1"],
+                "asset_type": ["generation"],
+                "asset_subtype": ["power_plant"],
+                "geometry_type": ["point"],
+                "geometry_wkt": ["POINT (-71.4 41.7)"],
+                "centroid_lat": [41.7],
+                "centroid_lon": [-71.4],
+                "capacity_mw": [100.0],
+            }
+        )
+        imp = pd.DataFrame(
+            {
+                "asset_id": ["G1", "G1"],
+                "date": ["d1", "d1"],
+                "hazard": ["wind", "ice"],
+                "outage_probability": [0.8, 0.3],
+                "derate_fraction": [0.0, 0.0],
+            }
+        )
         fig = exposure.infrastructure_map(reg, imp)
         # a dropdown with All/wind/ice buttons
         assert fig.layout.updatemenus
@@ -145,11 +160,13 @@ class TestInfrastructureMap:
 class TestBreakdowns:
     @pytest.fixture
     def multi_exposure(self):
-        return pd.DataFrame({
-            "asset_id": ["G1", "G2", "G1", "G2"],
-            "hazard": ["wind", "wind", "ice", "ice"],
-            "dollar_risk": [10.0, 20.0, 30.0, 40.0],
-        })
+        return pd.DataFrame(
+            {
+                "asset_id": ["G1", "G2", "G1", "G2"],
+                "hazard": ["wind", "wind", "ice", "ice"],
+                "dollar_risk": [10.0, 20.0, 30.0, 40.0],
+            }
+        )
 
     def test_risk_by_hazard(self, multi_exposure):
         fig = exposure.risk_by_hazard(multi_exposure)
@@ -168,13 +185,19 @@ class TestBreakdowns:
 
 class TestKpis:
     def test_at_risk_uses_peak_not_mean(self):
-        reg = pd.DataFrame({"asset_id": ["A"], "asset_type": ["generation"],
-                            "asset_subtype": ["power_plant"]})
+        reg = pd.DataFrame(
+            {"asset_id": ["A"], "asset_type": ["generation"], "asset_subtype": ["power_plant"]}
+        )
         # mean outage 0.3 (< 0.5) but peak 0.9 (>= 0.5) -> counted at risk
-        imp = pd.DataFrame({
-            "asset_id": ["A", "A"], "date": ["d1", "d2"], "hazard": ["wind", "wind"],
-            "outage_probability": [0.9, 0.0], "derate_fraction": [0.0, 0.0],
-        })
+        imp = pd.DataFrame(
+            {
+                "asset_id": ["A", "A"],
+                "date": ["d1", "d2"],
+                "hazard": ["wind", "wind"],
+                "outage_probability": [0.9, 0.0],
+                "derate_fraction": [0.0, 0.0],
+            }
+        )
         kpis = exposure.compute_kpis(reg, imp, outage_threshold=0.5)
         # the at-risk KPI key contains the threshold; its value should be "1"
         at_risk = [v for k, v in kpis.items() if "At risk" in k][0]
@@ -183,10 +206,17 @@ class TestKpis:
 
 class TestHtmlReport:
     def test_report_has_structural_markers(
-        self, registry, impact, exposure_df, consequence,
+        self,
+        registry,
+        impact,
+        exposure_df,
+        consequence,
     ):
         html = exposure.exposure_report_html(
-            registry, impact, exposure=exposure_df, consequence=consequence,
+            registry,
+            impact,
+            exposure=exposure_df,
+            consequence=consequence,
         )
         assert "<div" in html
         assert "plotly" in html.lower()

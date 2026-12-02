@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class UQResult:
     convergence: pd.DataFrame
-    sensitivity: pd.DataFrame   # tornado
+    sensitivity: pd.DataFrame  # tornado
     sobol: pd.DataFrame
     values: dict
 
@@ -55,8 +55,7 @@ class UQPipeline:
         upd = {"n_sims": self.config.sobol_n_sims}
         for k, v in overrides.items():
             if k == "restoration_median_h":
-                upd["restoration"] = base.restoration.model_copy(
-                    update={"median_hours": float(v)})
+                upd["restoration"] = base.restoration.model_copy(update={"median_hours": float(v)})
             else:
                 upd[k] = float(v)
         return base.model_copy(update=upd)
@@ -88,22 +87,40 @@ class UQPipeline:
         # 1) convergence — base run, AAL std error + bootstrap CI on the metric
         base_samples = LossPipeline(base).run(impact, registry).portfolio_samples
         lo, pt, hi = kernels.bootstrap_ci(
-            base_samples, lambda s: _metric_of(s, cfg.metric, rp),
-            n_boot=cfg.bootstrap_n, alpha=cfg.ci_alpha, rng=rng,
+            base_samples,
+            lambda s: _metric_of(s, cfg.metric, rp),
+            n_boot=cfg.bootstrap_n,
+            alpha=cfg.ci_alpha,
+            rng=rng,
         )
         aal_lo, aal_pt, aal_hi = kernels.bootstrap_ci(
-            base_samples, lambda s: float(s.mean()),
-            n_boot=cfg.bootstrap_n, alpha=cfg.ci_alpha, rng=rng,
+            base_samples,
+            lambda s: float(s.mean()),
+            n_boot=cfg.bootstrap_n,
+            alpha=cfg.ci_alpha,
+            rng=rng,
         )
-        convergence = pd.DataFrame([
-            {"metric": cfg.metric, "point_usd": pt, "ci_low_usd": lo,
-             "ci_high_usd": hi, "std_error_usd": None},
-            {"metric": "AAL", "point_usd": aal_pt, "ci_low_usd": aal_lo,
-             "ci_high_usd": aal_hi, "std_error_usd": kernels.mc_standard_error(base_samples)},
-        ])
-        convergence = stamp_envelope(convergence, source="uq",
-                                     model_version=self.model_version, config=cfg,
-                                     run_id=run_id)[_cols(CONVERGENCE_SCHEMA)]
+        convergence = pd.DataFrame(
+            [
+                {
+                    "metric": cfg.metric,
+                    "point_usd": pt,
+                    "ci_low_usd": lo,
+                    "ci_high_usd": hi,
+                    "std_error_usd": None,
+                },
+                {
+                    "metric": "AAL",
+                    "point_usd": aal_pt,
+                    "ci_low_usd": aal_lo,
+                    "ci_high_usd": aal_hi,
+                    "std_error_usd": kernels.mc_standard_error(base_samples),
+                },
+            ]
+        )
+        convergence = stamp_envelope(
+            convergence, source="uq", model_version=self.model_version, config=cfg, run_id=run_id
+        )[_cols(CONVERGENCE_SCHEMA)]
 
         # 2) tornado — perturb each driver ± around its base/mid value
         mid = {p: 0.5 * (b[0] + b[1]) for p, b in zip(params, bounds, strict=False)}
@@ -114,25 +131,40 @@ class UQPipeline:
             m_lo = _eval(np.array([lo_v[q] for q in params]))
             m_hi = _eval(np.array([hi_v[q] for q in params]))
             swing = abs(m_hi - m_lo)
-            rows.append({"parameter": p, "low_metric_usd": m_lo,
-                         "high_metric_usd": m_hi, "swing_usd": swing,
-                         "swing_pct": (swing / pt * 100.0) if pt else 0.0})
+            rows.append(
+                {
+                    "parameter": p,
+                    "low_metric_usd": m_lo,
+                    "high_metric_usd": m_hi,
+                    "swing_usd": swing,
+                    "swing_pct": (swing / pt * 100.0) if pt else 0.0,
+                }
+            )
         sensitivity = pd.DataFrame(rows).sort_values("swing_usd", ascending=False)
-        sensitivity = stamp_envelope(sensitivity, source="uq",
-                                     model_version=self.model_version, config=cfg,
-                                     run_id=run_id)[_cols(SENSITIVITY_SCHEMA)]
+        sensitivity = stamp_envelope(
+            sensitivity, source="uq", model_version=self.model_version, config=cfg, run_id=run_id
+        )[_cols(SENSITIVITY_SCHEMA)]
 
         # 3) Sobol — variance-based global sensitivity
         si, sti = kernels.sobol_indices(_model, bounds, n_base=cfg.sobol_n_base, rng=rng)
         sobol = pd.DataFrame({"parameter": params, "first_order": si, "total_order": sti})
-        sobol = stamp_envelope(sobol, source="uq", model_version=self.model_version,
-                               config=cfg, run_id=run_id)[_cols(SOBOL_SCHEMA)]
+        sobol = stamp_envelope(
+            sobol, source="uq", model_version=self.model_version, config=cfg, run_id=run_id
+        )[_cols(SOBOL_SCHEMA)]
 
-        values = {"metric": cfg.metric, "point": pt, "ci_low": lo, "ci_high": hi,
-                  "top_driver": sensitivity.iloc[0]["parameter"] if len(sensitivity) else None}
+        values = {
+            "metric": cfg.metric,
+            "point": pt,
+            "ci_low": lo,
+            "ci_high": hi,
+            "top_driver": sensitivity.iloc[0]["parameter"] if len(sensitivity) else None,
+        }
         logger.info(
             "uq: %s $%.0f (%.0f–%.0f CI), top driver=%s",
-            cfg.metric, pt, lo, hi, values["top_driver"],
+            cfg.metric,
+            pt,
+            lo,
+            hi,
+            values["top_driver"],
         )
-        return UQResult(convergence=convergence, sensitivity=sensitivity,
-                        sobol=sobol, values=values)
+        return UQResult(convergence=convergence, sensitivity=sensitivity, sobol=sobol, values=values)

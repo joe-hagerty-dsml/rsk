@@ -75,8 +75,13 @@ class AllocationPipeline:
         capacity = cap_raw.fillna(lc.default_capacity_mw).to_numpy()
 
         if market is not None and not market.empty and "lmp_usd_mwh" in market:
-            lmp = market.groupby("asset_id")["lmp_usd_mwh"].mean().reindex(
-                asset_ids).fillna(lc.lmp_usd_mwh).to_numpy()
+            lmp = (
+                market.groupby("asset_id")["lmp_usd_mwh"]
+                .mean()
+                .reindex(asset_ids)
+                .fillna(lc.lmp_usd_mwh)
+                .to_numpy()
+            )
         else:
             lmp = np.full(len(asset_ids), lc.lmp_usd_mwh, dtype=np.float64)
 
@@ -87,7 +92,10 @@ class AllocationPipeline:
         # analytical marginals ∂AAL/∂·
         e_dur = kernels.expected_duration_h(lc.restoration.median_hours, lc.restoration.beta)
         marg = kernels.analytical_marginal_aal(
-            frequency, capacity, lmp, e_duration_h=e_dur,
+            frequency,
+            capacity,
+            lmp,
+            e_duration_h=e_dur,
             repair_per_mw_usd=lc.repair.per_mw_usd,
             include_lost_revenue=lc.include_lost_revenue,
             include_repair_cost=lc.include_repair_cost,
@@ -100,42 +108,57 @@ class AllocationPipeline:
         technical_rate = (pure_premium_rate + risk_load_rate) * (1.0 + cfg.expense_loading)
         run_id = uuid.uuid4().hex
 
-        asset_rate = pd.DataFrame({
-            "asset_id": asset_ids, "asset_type": asset_type, "exposure_mw": exposure,
-            "aal_usd": aal_mc, "capital_alloc_usd": cotvar, "covar_usd": covar,
-            "pure_premium_rate": pure_premium_rate, "risk_load_rate": risk_load_rate,
-            "technical_rate": technical_rate,
-            "d_aal_d_frequency": marg["d_frequency"],
-            "d_aal_d_capacity": marg["d_capacity"], "d_aal_d_lmp": marg["d_lmp"],
-        }).sort_values("technical_rate", ascending=False)
-        asset_rate = stamp_envelope(asset_rate, source="allocation",
-                                    model_version=self.model_version, config=cfg,
-                                    run_id=run_id)[_cols(ASSET_RATE_SCHEMA)]
+        asset_rate = pd.DataFrame(
+            {
+                "asset_id": asset_ids,
+                "asset_type": asset_type,
+                "exposure_mw": exposure,
+                "aal_usd": aal_mc,
+                "capital_alloc_usd": cotvar,
+                "covar_usd": covar,
+                "pure_premium_rate": pure_premium_rate,
+                "risk_load_rate": risk_load_rate,
+                "technical_rate": technical_rate,
+                "d_aal_d_frequency": marg["d_frequency"],
+                "d_aal_d_capacity": marg["d_capacity"],
+                "d_aal_d_lmp": marg["d_lmp"],
+            }
+        ).sort_values("technical_rate", ascending=False)
+        asset_rate = stamp_envelope(
+            asset_rate, source="allocation", model_version=self.model_version, config=cfg, run_id=run_id
+        )[_cols(ASSET_RATE_SCHEMA)]
 
-        port_tvar = float(samples.sum(axis=1)[
-            samples.sum(axis=1) >= np.percentile(samples.sum(axis=1), 100 * cfg.capital_alpha)
-        ].mean())
+        port_tvar = float(
+            samples.sum(axis=1)[
+                samples.sum(axis=1) >= np.percentile(samples.sum(axis=1), 100 * cfg.capital_alpha)
+            ].mean()
+        )
         values = {
             "portfolio_tvar": port_tvar,
-            "total_capital_allocated": float(cotvar.sum()),   # == portfolio TVaR (Euler)
+            "total_capital_allocated": float(cotvar.sum()),  # == portfolio TVaR (Euler)
             "euler_residual": float(cotvar.sum() - port_tvar),
             "total_aal": float(aal_mc.sum()),
             "total_technical_premium": float((technical_rate * exposure).sum()),
         }
         summary = stamp_envelope(
             pd.DataFrame({"metric": list(values), "value": list(values.values())}),
-            source="allocation", model_version=self.model_version, config=cfg,
+            source="allocation",
+            model_version=self.model_version,
+            config=cfg,
             run_id=run_id,
         )[_cols(SUMMARY_SCHEMA)]
 
         logger.info(
             "allocation: TVaR $%.0f (Euler residual $%.0f), total premium $%.0f",
-            port_tvar, values["euler_residual"], values["total_technical_premium"],
+            port_tvar,
+            values["euler_residual"],
+            values["total_technical_premium"],
         )
         return AllocationResult(asset_rate=asset_rate, summary=summary, values=values)
 
     def _empty(self) -> AllocationResult:
         return AllocationResult(
             asset_rate=pd.DataFrame(columns=_cols(ASSET_RATE_SCHEMA)),
-            summary=pd.DataFrame(columns=_cols(SUMMARY_SCHEMA)), values={},
+            summary=pd.DataFrame(columns=_cols(SUMMARY_SCHEMA)),
+            values={},
         )

@@ -16,10 +16,13 @@ class TestConstantLMP:
 
 class TestFrameLMP:
     def test_join_and_default_fallback(self):
-        frame = pd.DataFrame({
-            "date": ["2020-01-01"], "lmp_usd_mwh": [100.0],
-        })
+        frame = pd.DataFrame(
+            {
+                "date": ["2020-01-01"],
+                "lmp_usd_mwh": [100.0],
+            }
+        )
         p = FrameLMPProvider(frame, default_usd_mwh=40.0)
         out = p.daily_lmp(pd.Series(["2020-01-01", "2020-01-02"]))
-        assert out[0] == 100.0      # joined
-        assert out[1] == 40.0       # gap -> default
+        assert out[0] == 100.0  # joined
+        assert out[1] == 40.0  # gap -> default

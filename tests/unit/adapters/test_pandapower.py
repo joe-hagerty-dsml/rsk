@@ -22,26 +22,30 @@ from rsk.adapters.power.pandapower import (  # noqa: E402
 
 @pytest.fixture
 def registry():
-    return pd.DataFrame({
-        "asset_id": ["G1", "G2", "L1"],
-        "domain": ["power", "power", "power"],
-        "asset_type": ["generation", "generation", "transmission"],
-        "asset_subtype": ["power_plant", "power_plant", "overhead_line"],
-        "geometry_type": ["point", "point", "line"],
-        "capacity_mw": [100.0, 200.0, None],
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["G1", "G2", "L1"],
+            "domain": ["power", "power", "power"],
+            "asset_type": ["generation", "generation", "transmission"],
+            "asset_subtype": ["power_plant", "power_plant", "overhead_line"],
+            "geometry_type": ["point", "point", "line"],
+            "capacity_mw": [100.0, 200.0, None],
+        }
+    )
 
 
 @pytest.fixture
 def impact():
-    return pd.DataFrame({
-        "asset_id": ["G1", "G2", "L1", "G1", "G2", "L1"],
-        "date": ["2020-01-01"] * 3 + ["2020-01-02"] * 3,
-        "hazard": ["wind"] * 6,
-        "outage_probability": [0.1, 0.95, 0.0, 0.0, 0.0, 0.0],
-        "derate_fraction": [0.2, 0.0, 0.5, 0.0, 0.0, 0.0],
-        "flow_reduction": [0.0] * 6,
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["G1", "G2", "L1", "G1", "G2", "L1"],
+            "date": ["2020-01-01"] * 3 + ["2020-01-02"] * 3,
+            "hazard": ["wind"] * 6,
+            "outage_probability": [0.1, 0.95, 0.0, 0.0, 0.0, 0.0],
+            "derate_fraction": [0.2, 0.0, 0.5, 0.0, 0.0, 0.0],
+            "flow_reduction": [0.0] * 6,
+        }
+    )
 
 
 def test_pandapower_available():

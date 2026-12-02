@@ -62,7 +62,9 @@ class PandapowerAdapter(SimAdapter):
         self._converged = False
 
     def build_network(
-        self, registry: pd.DataFrame, xref: pd.DataFrame | None = None,
+        self,
+        registry: pd.DataFrame,
+        xref: pd.DataFrame | None = None,
     ) -> AssetNetwork:
         """Build the synthetic star pandapower net from the registry."""
         net_view = build_asset_network(registry, domain=self.domain)
@@ -75,9 +77,14 @@ class PandapowerAdapter(SimAdapter):
         for _, gen in net_view.generators.iterrows():
             bus = pp.create_bus(net, vn_kv=_BASE_KV)
             pp.create_line_from_parameters(
-                net, bus, slack, length_km=1.0,
-                r_ohm_per_km=_R_OHM_PER_KM, x_ohm_per_km=_X_OHM_PER_KM,
-                c_nf_per_km=_C_NF_PER_KM, max_i_ka=_MAX_I_KA,
+                net,
+                bus,
+                slack,
+                length_km=1.0,
+                r_ohm_per_km=_R_OHM_PER_KM,
+                x_ohm_per_km=_X_OHM_PER_KM,
+                c_nf_per_km=_C_NF_PER_KM,
+                max_i_ka=_MAX_I_KA,
             )
             idx = pp.create_sgen(net, bus, p_mw=float(gen["capacity_mw"]))
             self._sgen_by_asset[gen["asset_id"]] = idx
@@ -97,9 +104,7 @@ class PandapowerAdapter(SimAdapter):
             outage = float(row["outage_probability"])
             derate = float(row["derate_fraction"])
             nameplate = float(
-                self.network.generators.set_index("asset_id").loc[
-                    row["asset_id"], "capacity_mw"
-                ]
+                self.network.generators.set_index("asset_id").loc[row["asset_id"], "capacity_mw"]
             )
             available_factor = (1.0 - outage) * (1.0 - derate)
             out_of_service = outage >= _FULL_OUTAGE_THRESHOLD

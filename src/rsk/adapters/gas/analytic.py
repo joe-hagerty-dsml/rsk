@@ -28,13 +28,13 @@ class GasFlowAdapter(SimAdapter):
     domain = "gas"
 
     def build_network(
-        self, registry: pd.DataFrame, xref: pd.DataFrame | None = None,
+        self,
+        registry: pd.DataFrame,
+        xref: pd.DataFrame | None = None,
     ) -> AssetNetwork:
         """Build the gas supply/pipe view from gas-domain assets."""
         net = build_asset_network(registry, domain=self.domain)
-        self._supply_cap = dict(
-            zip(net.generators["asset_id"], net.generators["capacity_mw"], strict=False)
-        )
+        self._supply_cap = dict(zip(net.generators["asset_id"], net.generators["capacity_mw"], strict=False))
         self._pipe_ids = set(net.lines["asset_id"])
         self._snapshot: pd.DataFrame | None = None
         return net
@@ -61,9 +61,7 @@ class GasFlowAdapter(SimAdapter):
 
         # Network side: mean pipeline flow reduction throttles delivery.
         pipe_rows = impacts[impacts["asset_id"].isin(self._pipe_ids)]
-        mean_flow_reduction = (
-            float(pipe_rows["flow_reduction"].mean()) if not pipe_rows.empty else 0.0
-        )
+        mean_flow_reduction = float(pipe_rows["flow_reduction"].mean()) if not pipe_rows.empty else 0.0
         deliverable = available_supply * (1.0 - mean_flow_reduction)
 
         demand = float(self.network.demand_mw)  # generic supply units (MMcf/d)

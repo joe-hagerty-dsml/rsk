@@ -60,8 +60,11 @@ class TestSnapPolygon:
         lat, lon = h3.cell_to_latlng(c)
         d = 0.02
         ring = [
-            (lon - d, lat - d), (lon + d, lat - d),
-            (lon + d, lat + d), (lon - d, lat + d), (lon - d, lat - d),
+            (lon - d, lat - d),
+            (lon + d, lat - d),
+            (lon + d, lat + d),
+            (lon - d, lat + d),
+            (lon - d, lat - d),
         ]
         pairs = snapping.snap_polygon(ring, 9)
         assert len(pairs) > 1
@@ -72,8 +75,11 @@ class TestSnapPolygon:
         lat, lon = h3.cell_to_latlng(c)
         e = 1e-5
         ring = [
-            (lon - e, lat - e), (lon + e, lat - e),
-            (lon + e, lat + e), (lon - e, lat + e), (lon - e, lat - e),
+            (lon - e, lat - e),
+            (lon + e, lat - e),
+            (lon + e, lat + e),
+            (lon - e, lat + e),
+            (lon - e, lat - e),
         ]
         pairs = snapping.snap_polygon(ring, 9)
         assert _weights_sum(pairs) == pytest.approx(1.0)
@@ -95,20 +101,26 @@ class TestSnapGeometry:
         c = h3.latlng_to_cell(41.80, -71.40, 9)
         lat, lon = h3.cell_to_latlng(c)
         d = 0.02
-        geom = Polygon([
-            (lon - d, lat - d), (lon + d, lat - d),
-            (lon + d, lat + d), (lon - d, lat + d),
-        ])
+        geom = Polygon(
+            [
+                (lon - d, lat - d),
+                (lon + d, lat - d),
+                (lon + d, lat + d),
+                (lon - d, lat + d),
+            ]
+        )
         pairs = snapping.snap_geometry(geom, 9)
         assert _weights_sum(pairs) == pytest.approx(1.0)
 
     def test_multilinestring_normalized(self):
         c = h3.latlng_to_cell(41.80, -71.40, 9)
         lat, lon = h3.cell_to_latlng(c)
-        geom = MultiLineString([
-            [(lon, lat), (lon + 0.02, lat)],
-            [(lon, lat + 0.02), (lon + 0.02, lat + 0.02)],
-        ])
+        geom = MultiLineString(
+            [
+                [(lon, lat), (lon + 0.02, lat)],
+                [(lon, lat + 0.02), (lon + 0.02, lat + 0.02)],
+            ]
+        )
         pairs = snapping.snap_geometry(geom, 9)
         assert _weights_sum(pairs) == pytest.approx(1.0)
 

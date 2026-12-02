@@ -15,26 +15,30 @@ from rsk.adapters.schemas import NETWORK_CONSEQUENCE_SCHEMA
 
 @pytest.fixture
 def gas_registry():
-    return pd.DataFrame({
-        "asset_id": ["T1", "T2", "P1"],
-        "domain": ["gas", "gas", "gas"],
-        "asset_type": ["terminal", "lng", "transmission"],
-        "asset_subtype": ["lng_terminal", "lng_terminal", "pipeline_segment"],
-        "geometry_type": ["point", "point", "line"],
-        "capacity_mmcfd": [100.0, 200.0, None],
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["T1", "T2", "P1"],
+            "domain": ["gas", "gas", "gas"],
+            "asset_type": ["terminal", "lng", "transmission"],
+            "asset_subtype": ["lng_terminal", "lng_terminal", "pipeline_segment"],
+            "geometry_type": ["point", "point", "line"],
+            "capacity_mmcfd": [100.0, 200.0, None],
+        }
+    )
 
 
 @pytest.fixture
 def gas_impact():
-    return pd.DataFrame({
-        "asset_id": ["T1", "T2", "P1", "T1", "T2", "P1"],
-        "date": ["2020-01-01"] * 3 + ["2020-01-02"] * 3,
-        "hazard": ["ice"] * 6,
-        "outage_probability": [0.5, 0.0, 0.0, 0.0, 0.0, 0.0],
-        "derate_fraction": [0.0] * 6,
-        "flow_reduction": [0.0, 0.0, 0.3, 0.0, 0.0, 0.0],
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["T1", "T2", "P1", "T1", "T2", "P1"],
+            "date": ["2020-01-01"] * 3 + ["2020-01-02"] * 3,
+            "hazard": ["ice"] * 6,
+            "outage_probability": [0.5, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "derate_fraction": [0.0] * 6,
+            "flow_reduction": [0.0, 0.0, 0.3, 0.0, 0.0, 0.0],
+        }
+    )
 
 
 class TestGasNetworkBuild:
@@ -44,10 +48,15 @@ class TestGasNetworkBuild:
         assert net.meta["capacity_units"] == "mmcfd"
 
     def test_fills_missing_gas_capacity(self):
-        reg = pd.DataFrame({
-            "asset_id": ["T1"], "domain": ["gas"], "asset_type": ["lng"],
-            "asset_subtype": ["lng_terminal"], "geometry_type": ["point"],
-        })
+        reg = pd.DataFrame(
+            {
+                "asset_id": ["T1"],
+                "domain": ["gas"],
+                "asset_type": ["lng"],
+                "asset_subtype": ["lng_terminal"],
+                "geometry_type": ["point"],
+            }
+        )
         net = build_asset_network(reg, domain="gas")
         assert net.generators.iloc[0]["capacity_mw"] == DEFAULT_GAS_MMCFD
 

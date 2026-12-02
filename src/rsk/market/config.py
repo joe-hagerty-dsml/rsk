@@ -36,15 +36,19 @@ class MarketConfig(BaseModel):
     """Root config for the economic-exposure pipeline."""
 
     default_lmp_usd_mwh: float = Field(
-        40.0, gt=0.0,
+        40.0,
+        gt=0.0,
         description="Flat LMP used when no market series is supplied (offline default).",
     )
     hours_at_risk_per_day: float = Field(
-        24.0, gt=0.0, le=24.0,
+        24.0,
+        gt=0.0,
+        le=24.0,
         description="Exposure window per day used to convert MW to MWh.",
     )
     iso: str | None = Field(
-        None, description="ISO/RTO code for GridStatus LMPs (e.g. ISONE, PJM, CAISO).",
+        None,
+        description="ISO/RTO code for GridStatus LMPs (e.g. ISONE, PJM, CAISO).",
     )
     reliability_weights: ReliabilityWeights = Field(default_factory=ReliabilityWeights)
     sources: MarketSourceFlags = Field(default_factory=MarketSourceFlags)

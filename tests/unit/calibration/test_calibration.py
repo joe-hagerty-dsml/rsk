@@ -62,9 +62,14 @@ class TestObservations:
     def test_simulate_events_empty_when_no_events(self):
         rng = np.random.default_rng(0)
         df = observations.simulate_events(
-            frequency=0.0, exposure_years=1.0, duration_median_h=24.0,
-            duration_beta=0.6, severity_cov=0.5, capacity_mw=30.0,
-            lmp_usd_mwh=40.0, rng=rng,
+            frequency=0.0,
+            exposure_years=1.0,
+            duration_median_h=24.0,
+            duration_beta=0.6,
+            severity_cov=0.5,
+            capacity_mw=30.0,
+            lmp_usd_mwh=40.0,
+            rng=rng,
         )
         assert df.empty
 
@@ -73,14 +78,20 @@ class TestCalibrationRecovery:
     """Generate from known params → calibrate → recover the truth."""
 
     TRUE = dict(
-        frequency=2.0, duration_median_h=36.0, duration_beta=0.5, severity_cov=0.4,
-        capacity_mw=50.0, lmp_usd_mwh=45.0,
+        frequency=2.0,
+        duration_median_h=36.0,
+        duration_beta=0.5,
+        severity_cov=0.4,
+        capacity_mw=50.0,
+        lmp_usd_mwh=45.0,
     )
 
     def _events(self, exposure_years: float) -> pd.DataFrame:
         rng = np.random.default_rng(20260728)
         return observations.simulate_events(
-            exposure_years=exposure_years, rng=rng, **self.TRUE,
+            exposure_years=exposure_years,
+            rng=rng,
+            **self.TRUE,
         )
 
     def test_recovers_severity_parameters(self):
@@ -97,10 +108,12 @@ class TestCalibrationRecovery:
         events = self._events(exposure_years=exposure)
         # impact whose derived base-lambda is 1/yr, so freq_scale should ~= 2.0
         # annual_event_frequency = mean_daily * 365; solve mean_daily for lambda=1
-        impact = pd.DataFrame({
-            "asset_id": ["portfolio"] * 3,
-            "outage_probability": [1.0 / 365.0] * 3,
-        })
+        impact = pd.DataFrame(
+            {
+                "asset_id": ["portfolio"] * 3,
+                "outage_probability": [1.0 / 365.0] * 3,
+            }
+        )
         res = CalibrationPipeline().run(events, exposure_years=exposure, impact=impact)
         assert res.values["frequency_scale"] == pytest.approx(2.0, rel=0.1)
 
@@ -126,12 +139,17 @@ class TestCalibrationRecovery:
 
 class TestCalibrationGuards:
     def test_too_few_events_falls_back_to_prior(self):
-        events = pd.DataFrame({
-            "loss_usd": [1000.0, 2000.0], "outage_hours": [10.0, 20.0],
-        })
+        events = pd.DataFrame(
+            {
+                "loss_usd": [1000.0, 2000.0],
+                "outage_hours": [10.0, 20.0],
+            }
+        )
         base = LossConfig()
         res = CalibrationPipeline(CalibrationConfig(min_events=5)).run(
-            events, exposure_years=2.0, base_config=base,
+            events,
+            exposure_years=2.0,
+            base_config=base,
         )
         # below min_events → severity params keep their priors
         assert res.values["fitted_median_h"] == base.restoration.median_hours

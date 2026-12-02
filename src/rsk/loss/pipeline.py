@@ -26,9 +26,9 @@ logger = logging.getLogger(__name__)
 class LossResult:
     """Loss engine output: summary tables + the raw Monte-Carlo samples."""
 
-    asset_loss: pd.DataFrame                      # loss.asset_loss
-    portfolio_loss: pd.DataFrame                  # loss.portfolio_loss (per sim)
-    portfolio_samples: np.ndarray                 # (n_sims,) annual portfolio loss
+    asset_loss: pd.DataFrame  # loss.asset_loss
+    portfolio_loss: pd.DataFrame  # loss.portfolio_loss (per sim)
+    portfolio_samples: np.ndarray  # (n_sims,) annual portfolio loss
     asset_samples: np.ndarray = field(repr=False, default=None)  # (n_sims, n_assets)
     asset_ids: list = field(default_factory=list)
 
@@ -68,17 +68,19 @@ class LossPipeline:
         # restoration duration and repair cost. Averaging the outage
         # probability across hazards (the single-peril shortcut) would both
         # understate frequency and force one severity on every peril.
-        hazards = (
-            [h for h in impact["hazard"].dropna().unique()]
-            if "hazard" in impact.columns else [None]
-        )
+        hazards = [h for h in impact["hazard"].dropna().unique()] if "hazard" in impact.columns else [None]
         freq_by_asset = impact.groupby("asset_id")["outage_probability"].mean()
         asset_ids = list(freq_by_asset.index)
 
         reg = registry.set_index("asset_id")
-        capacity = pd.to_numeric(
-            reg.reindex(asset_ids).get("capacity_mw"), errors="coerce",
-        ).fillna(cfg.default_capacity_mw).to_numpy(dtype=np.float64)
+        capacity = (
+            pd.to_numeric(
+                reg.reindex(asset_ids).get("capacity_mw"),
+                errors="coerce",
+            )
+            .fillna(cfg.default_capacity_mw)
+            .to_numpy(dtype=np.float64)
+        )
         asset_type = reg.reindex(asset_ids).get("asset_type")
         asset_type = asset_type.to_numpy() if asset_type is not None else np.array([None] * len(asset_ids))
 
@@ -105,13 +107,17 @@ class LossPipeline:
             freq_h = sub.groupby("asset_id")["outage_probability"].mean()
             cols = np.array([index_of[a] for a in freq_h.index], dtype=np.int64)
             freq_vec = cfg.frequency_scale * kernels.annual_event_frequency(
-                freq_h.to_numpy(), cap=cfg.frequency_cap_per_year,
+                freq_h.to_numpy(),
+                cap=cfg.frequency_cap_per_year,
             )
             frequency[cols] += freq_vec
 
             restoration, repair = cfg.severity_for(hazard)
             peril = kernels.simulate_annual_losses(
-                freq_vec, capacity[cols], n_sims=cfg.n_sims, lmp_usd_mwh=lmp[cols],
+                freq_vec,
+                capacity[cols],
+                n_sims=cfg.n_sims,
+                lmp_usd_mwh=lmp[cols],
                 restoration_median_h=restoration.median_hours,
                 restoration_beta=restoration.beta,
                 restoration_max_h=restoration.max_hours,
@@ -119,7 +125,8 @@ class LossPipeline:
                 repair_per_mw_usd=repair.per_mw_usd,
                 include_lost_revenue=cfg.include_lost_revenue,
                 include_repair_cost=cfg.include_repair_cost,
-                rng=rng, severity_cov=cfg.severity_cov,
+                rng=rng,
+                severity_cov=cfg.severity_cov,
             )
             matrix[:, cols] += peril
 
@@ -128,42 +135,59 @@ class LossPipeline:
         portfolio = matrix.sum(axis=1)
         run_id = uuid.uuid4().hex
 
-        asset_loss = pd.DataFrame({
-            "asset_id": asset_ids,
-            "asset_type": asset_type,
-            "capacity_mw": capacity,
-            "expected_frequency": frequency,
-            "aal_usd": matrix.mean(axis=0),
-            "std_annual_loss_usd": matrix.std(axis=0),
-            "p99_annual_loss_usd": np.percentile(matrix, 99, axis=0),
-            "max_annual_loss_usd": matrix.max(axis=0),
-        })
+        asset_loss = pd.DataFrame(
+            {
+                "asset_id": asset_ids,
+                "asset_type": asset_type,
+                "capacity_mw": capacity,
+                "expected_frequency": frequency,
+                "aal_usd": matrix.mean(axis=0),
+                "std_annual_loss_usd": matrix.std(axis=0),
+                "p99_annual_loss_usd": np.percentile(matrix, 99, axis=0),
+                "max_annual_loss_usd": matrix.max(axis=0),
+            }
+        )
         asset_loss = stamp_envelope(
-            asset_loss, source="loss", model_version=self.model_version,
-            config=cfg, run_id=run_id,
+            asset_loss,
+            source="loss",
+            model_version=self.model_version,
+            config=cfg,
+            run_id=run_id,
         )[_asset_cols(ASSET_LOSS_SCHEMA)]
 
-        portfolio_loss = pd.DataFrame({
-            "sim_id": np.arange(cfg.n_sims, dtype=np.int64),
-            "annual_loss_usd": portfolio,
-        })
+        portfolio_loss = pd.DataFrame(
+            {
+                "sim_id": np.arange(cfg.n_sims, dtype=np.int64),
+                "annual_loss_usd": portfolio,
+            }
+        )
         portfolio_loss = stamp_envelope(
-            portfolio_loss, source="loss", model_version=self.model_version,
-            config=cfg, run_id=run_id,
+            portfolio_loss,
+            source="loss",
+            model_version=self.model_version,
+            config=cfg,
+            run_id=run_id,
         )[_asset_cols(PORTFOLIO_LOSS_SCHEMA)]
 
         logger.info(
             "loss: %d assets, %d sims, portfolio AAL $%.0f",
-            len(asset_ids), cfg.n_sims, float(portfolio.mean()),
+            len(asset_ids),
+            cfg.n_sims,
+            float(portfolio.mean()),
         )
         return LossResult(
-            asset_loss=asset_loss, portfolio_loss=portfolio_loss,
-            portfolio_samples=portfolio, asset_samples=matrix, asset_ids=asset_ids,
+            asset_loss=asset_loss,
+            portfolio_loss=portfolio_loss,
+            portfolio_samples=portfolio,
+            asset_samples=matrix,
+            asset_ids=asset_ids,
         )
 
     def _empty(self) -> LossResult:
         return LossResult(
             asset_loss=pd.DataFrame(columns=_asset_cols(ASSET_LOSS_SCHEMA)),
             portfolio_loss=pd.DataFrame(columns=_asset_cols(PORTFOLIO_LOSS_SCHEMA)),
-            portfolio_samples=np.zeros(0), asset_samples=np.zeros((0, 0)), asset_ids=[],
+            portfolio_samples=np.zeros(0),
+            asset_samples=np.zeros((0, 0)),
+            asset_ids=[],
         )

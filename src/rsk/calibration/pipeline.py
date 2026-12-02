@@ -80,7 +80,7 @@ class CalibrationPipeline:
         dur_cov = kernels.coefficient_of_variation(durs)
         loss_cov = kernels.coefficient_of_variation(losses)
         if cfg.fit_severity_cov and enough:
-            severity_cov = float(np.sqrt(max(0.0, loss_cov ** 2 - dur_cov ** 2)))
+            severity_cov = float(np.sqrt(max(0.0, loss_cov**2 - dur_cov**2)))
         else:
             severity_cov = base.severity_cov
 
@@ -89,17 +89,19 @@ class CalibrationPipeline:
         base_lambda = None
         if cfg.fit_frequency and impact is not None and not impact.empty:
             mean_daily = impact.groupby("asset_id")["outage_probability"].mean().to_numpy()
-            base_lambda = float(annual_event_frequency(
-                mean_daily, cap=base.frequency_cap_per_year).mean())
+            base_lambda = float(annual_event_frequency(mean_daily, cap=base.frequency_cap_per_year).mean())
             if base_lambda > 0:
                 frequency_scale = obs["frequency"] / base_lambda
 
-        fitted = base.model_copy(update={
-            "frequency_scale": float(frequency_scale),
-            "severity_cov": float(severity_cov),
-            "restoration": base.restoration.model_copy(
-                update={"median_hours": float(median_h), "beta": float(beta)}),
-        })
+        fitted = base.model_copy(
+            update={
+                "frequency_scale": float(frequency_scale),
+                "severity_cov": float(severity_cov),
+                "restoration": base.restoration.model_copy(
+                    update={"median_hours": float(median_h), "beta": float(beta)}
+                ),
+            }
+        )
 
         # --- parameters table ---
         prm = [
@@ -109,37 +111,61 @@ class CalibrationPipeline:
             ("severity_cov", base.severity_cov, severity_cov, "residual_cov"),
         ]
         parameters = pd.DataFrame(
-            [{"parameter": p, "prior_value": float(pr), "fitted_value": float(fv),
-              "method": mt, "n_events": float(n)} for p, pr, fv, mt in prm]
+            [
+                {
+                    "parameter": p,
+                    "prior_value": float(pr),
+                    "fitted_value": float(fv),
+                    "method": mt,
+                    "n_events": float(n),
+                }
+                for p, pr, fv, mt in prm
+            ]
         )
-        parameters = stamp_envelope(parameters, source="calibration",
-                                    model_version=self.model_version, config=cfg,
-                                    run_id=run_id)[_cols(PARAMETERS_SCHEMA)]
+        parameters = stamp_envelope(
+            parameters, source="calibration", model_version=self.model_version, config=cfg, run_id=run_id
+        )[_cols(PARAMETERS_SCHEMA)]
 
         # --- goodness of fit: observed vs the fitted model's implied moments ---
-        implied_mean_dur = median_h * np.exp(0.5 * beta ** 2)
-        implied_loss_cov = float(np.sqrt(dur_cov ** 2 + severity_cov ** 2))
+        implied_mean_dur = median_h * np.exp(0.5 * beta**2)
+        implied_loss_cov = float(np.sqrt(dur_cov**2 + severity_cov**2))
         report_rows = [
             ("mean_duration_h", obs["mean_duration_h"], implied_mean_dur),
             ("loss_cov", loss_cov, implied_loss_cov),
         ]
         if base_lambda is not None:
             report_rows.insert(0, ("frequency", obs["frequency"], base_lambda * frequency_scale))
-        fit_report = pd.DataFrame([
-            {"metric": m, "observed": float(o), "modeled": float(mo),
-             "relative_error": kernels.relative_error(mo, o)}
-            for m, o, mo in report_rows
-        ])
-        fit_report = stamp_envelope(fit_report, source="calibration",
-                                    model_version=self.model_version, config=cfg,
-                                    run_id=run_id)[_cols(FIT_REPORT_SCHEMA)]
+        fit_report = pd.DataFrame(
+            [
+                {
+                    "metric": m,
+                    "observed": float(o),
+                    "modeled": float(mo),
+                    "relative_error": kernels.relative_error(mo, o),
+                }
+                for m, o, mo in report_rows
+            ]
+        )
+        fit_report = stamp_envelope(
+            fit_report, source="calibration", model_version=self.model_version, config=cfg, run_id=run_id
+        )[_cols(FIT_REPORT_SCHEMA)]
 
-        values = {"n_events": n, "observed_frequency": obs["frequency"],
-                  "fitted_median_h": median_h, "fitted_beta": beta,
-                  "fitted_severity_cov": severity_cov, "frequency_scale": frequency_scale}
+        values = {
+            "n_events": n,
+            "observed_frequency": obs["frequency"],
+            "fitted_median_h": median_h,
+            "fitted_beta": beta,
+            "fitted_severity_cov": severity_cov,
+            "frequency_scale": frequency_scale,
+        }
         logger.info(
             "calibration: %d events → median=%.1fh beta=%.2f cov=%.2f freq_scale=%.2f",
-            int(n), median_h, beta, severity_cov, frequency_scale,
+            int(n),
+            median_h,
+            beta,
+            severity_cov,
+            frequency_scale,
         )
-        return CalibrationResult(fitted_config=fitted, parameters=parameters,
-                                 fit_report=fit_report, values=values)
+        return CalibrationResult(
+            fitted_config=fitted, parameters=parameters, fit_report=fit_report, values=values
+        )

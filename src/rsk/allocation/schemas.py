@@ -17,11 +17,11 @@ ASSET_RATE_SCHEMA = StructType(
         StructField("asset_type", StringType(), nullable=True),
         StructField("exposure_mw", DoubleType(), nullable=False),
         StructField("aal_usd", DoubleType(), nullable=False),
-        StructField("capital_alloc_usd", DoubleType(), nullable=False),   # co-TVaR
+        StructField("capital_alloc_usd", DoubleType(), nullable=False),  # co-TVaR
         StructField("covar_usd", DoubleType(), nullable=False),
-        StructField("pure_premium_rate", DoubleType(), nullable=False),   # $/MW-yr
-        StructField("risk_load_rate", DoubleType(), nullable=False),      # $/MW-yr
-        StructField("technical_rate", DoubleType(), nullable=False),      # $/MW-yr
+        StructField("pure_premium_rate", DoubleType(), nullable=False),  # $/MW-yr
+        StructField("risk_load_rate", DoubleType(), nullable=False),  # $/MW-yr
+        StructField("technical_rate", DoubleType(), nullable=False),  # $/MW-yr
         # analytical marginals (∂AAL/∂·)
         StructField("d_aal_d_frequency", DoubleType(), nullable=False),
         StructField("d_aal_d_capacity", DoubleType(), nullable=False),

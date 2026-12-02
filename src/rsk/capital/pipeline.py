@@ -46,7 +46,9 @@ class CapitalPipeline:
         ec_tvar = kernels.economic_capital(s, cfg.ec_confidence, method="tvar")
         ec_var = kernels.economic_capital(s, cfg.ec_confidence, method="var")
         solvency_capital = kernels.economic_capital(
-            s, cfg.solvency_confidence, method="var",
+            s,
+            cfg.solvency_confidence,
+            method="var",
         )  # SCR-style: 1-in-200 VaR net of expected
         values = {
             "reserve_aal": aal,
@@ -54,21 +56,25 @@ class CapitalPipeline:
             "economic_capital_tvar": ec_tvar,
             "solvency_capital_requirement": solvency_capital,
             "risk_margin": kernels.capital_charge(ec_tvar, cfg.cost_of_capital),
-            f"stress_loss_rp{int(cfg.stress_return_period)}":
-                kernels.return_period_loss(s, cfg.stress_return_period),
+            f"stress_loss_rp{int(cfg.stress_return_period)}": kernels.return_period_loss(
+                s, cfg.stress_return_period
+            ),
             "total_capital_need": aal + solvency_capital,
         }
 
-        summary = pd.DataFrame(
-            {"metric": list(values), "value_usd": list(values.values())}
-        )
+        summary = pd.DataFrame({"metric": list(values), "value_usd": list(values.values())})
         summary = stamp_envelope(
-            summary, source="capital", model_version=self.model_version,
-            config=cfg, run_id=run_id,
+            summary,
+            source="capital",
+            model_version=self.model_version,
+            config=cfg,
+            run_id=run_id,
         )[_cols(SUMMARY_SCHEMA)]
 
         logger.info(
             "capital: reserve $%.0f, SCR $%.0f, risk margin $%.0f",
-            aal, solvency_capital, values["risk_margin"],
+            aal,
+            solvency_capital,
+            values["risk_margin"],
         )
         return CapitalResult(summary=summary, values=values)

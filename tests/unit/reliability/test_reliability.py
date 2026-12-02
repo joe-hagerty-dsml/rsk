@@ -25,11 +25,13 @@ class TestKernels:
 
 @pytest.fixture
 def consequence():
-    return pd.DataFrame({
-        "date": ["2020-12-01", "2020-12-02"],
-        "hazard": ["wind", "wind"],
-        "load_not_served_mw": [800.0, 0.0],
-    })
+    return pd.DataFrame(
+        {
+            "date": ["2020-12-01", "2020-12-02"],
+            "hazard": ["wind", "wind"],
+            "load_not_served_mw": [800.0, 0.0],
+        }
+    )
 
 
 class TestReliabilityPipeline:
@@ -48,8 +50,7 @@ class TestReliabilityPipeline:
     def test_voll_scales_cost(self, consequence):
         lo = ReliabilityPipeline(ReliabilityConfig(voll_usd_mwh=1000.0)).run(consequence)
         hi = ReliabilityPipeline(ReliabilityConfig(voll_usd_mwh=9000.0)).run(consequence)
-        assert hi.values["reliability_cost_usd"] == pytest.approx(
-            9 * lo.values["reliability_cost_usd"])
+        assert hi.values["reliability_cost_usd"] == pytest.approx(9 * lo.values["reliability_cost_usd"])
 
     def test_empty(self):
         out = ReliabilityPipeline().run(pd.DataFrame(columns=["load_not_served_mw"]))

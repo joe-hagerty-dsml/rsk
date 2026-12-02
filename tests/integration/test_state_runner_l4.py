@@ -23,15 +23,17 @@ def cache(tmp_path):
     """Cache with a GPPD fixture of a few RI-located power plants."""
     root = tmp_path / "cache"
     (root / "wri_gppd").mkdir(parents=True)
-    gppd = pd.DataFrame({
-        "gppd_idnr": ["RI1", "RI2", "RI3"],
-        "name": ["Manchester St", "Tiverton", "Ocean State"],
-        "capacity_mw": [150.0, 265.0, 560.0],
-        "latitude": [41.82, 41.63, 41.70],
-        "longitude": [-71.40, -71.20, -71.50],
-        "primary_fuel": ["Gas", "Gas", "Gas"],
-        "owner": ["Util A", "Util B", "Util C"],
-    })
+    gppd = pd.DataFrame(
+        {
+            "gppd_idnr": ["RI1", "RI2", "RI3"],
+            "name": ["Manchester St", "Tiverton", "Ocean State"],
+            "capacity_mw": [150.0, 265.0, 560.0],
+            "latitude": [41.82, 41.63, 41.70],
+            "longitude": [-71.40, -71.20, -71.50],
+            "primary_fuel": ["Gas", "Gas", "Gas"],
+            "owner": ["Util A", "Util B", "Util C"],
+        }
+    )
     gppd.to_csv(root / "wri_gppd" / "global_power_plant_database.csv", index=False)
     return SourceCache(root=root)
 
@@ -44,21 +46,22 @@ def test_state_runner_l4_chain(cache, tmp_path):
     # 1) Asset registry from the staged GPPD fixture. download=False keeps the
     #    test hermetic (no live HIFLD/GPPD fetch); the staged CSV is used.
     registry, xref = state_runner._build_asset_registry(
-        state, h3_resolution=9, cache=cache, out_dir=out, download=False,
+        state,
+        h3_resolution=9,
+        cache=cache,
+        out_dir=out,
+        download=False,
     )
-    assert len(registry) == 3                       # three RI plants snapped
+    assert len(registry) == 3  # three RI plants snapped
     assert (out / "assets" / "asset_registry.parquet").exists()
     assert not xref.empty
 
     # 2) Synthesize a gold wind hazard over the cells the assets occupy.
     cells = sorted(xref["h3_index_res9"].unique())
-    gold = pd.DataFrame([
-        {"h3_index_res9": c, "date": "2020-01-01", "hazard_index": 0.8}
-        for c in cells
-    ] + [
-        {"h3_index_res9": c, "date": "2020-01-02", "hazard_index": 0.3}
-        for c in cells
-    ])
+    gold = pd.DataFrame(
+        [{"h3_index_res9": c, "date": "2020-01-01", "hazard_index": 0.8} for c in cells]
+        + [{"h3_index_res9": c, "date": "2020-01-02", "hazard_index": 0.3} for c in cells]
+    )
     golds = {"wind": gold}
 
     # 3) Fragility impact, sim consequence (mock), market exposure.

@@ -36,11 +36,11 @@ ASSET_METADATA_FIELDS: list[StructField] = [
 ASSET_REGISTRY_SCHEMA = StructType(
     [
         StructField("asset_id", StringType(), nullable=False),
-        StructField("domain", StringType(), nullable=False),          # power | gas
+        StructField("domain", StringType(), nullable=False),  # power | gas
         StructField("asset_type", StringType(), nullable=False),
         StructField("asset_subtype", StringType(), nullable=True),
-        StructField("geometry_type", StringType(), nullable=False),   # point|line|polygon
-        StructField("geometry_wkt", StringType(), nullable=False),    # EPSG:4326 WKT
+        StructField("geometry_type", StringType(), nullable=False),  # point|line|polygon
+        StructField("geometry_wkt", StringType(), nullable=False),  # EPSG:4326 WKT
         StructField("centroid_lat", DoubleType(), nullable=False),
         StructField("centroid_lon", DoubleType(), nullable=False),
         StructField("voltage_kv", DoubleType(), nullable=True),
@@ -49,7 +49,7 @@ ASSET_REGISTRY_SCHEMA = StructType(
         StructField("capacity_mmcfd", DoubleType(), nullable=True),
         StructField("fuel_type", StringType(), nullable=True),
         StructField("operator", StringType(), nullable=True),
-        StructField("voltage_class", StringType(), nullable=True),    # EHV|HV|MV|LV
+        StructField("voltage_class", StringType(), nullable=True),  # EHV|HV|MV|LV
         StructField("attributes_json", StringType(), nullable=True),
     ]
     + ASSET_METADATA_FIELDS

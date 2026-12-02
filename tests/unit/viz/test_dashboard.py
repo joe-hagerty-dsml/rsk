@@ -15,34 +15,50 @@ from rsk.viz import dashboard as D
 
 @pytest.fixture
 def frames():
-    registry = pd.DataFrame({
-        "asset_id": ["G1", "G2", "L1"],
-        "asset_type": ["generation", "generation", "transmission"],
-        "asset_subtype": ["power_plant", "power_plant", "overhead_line"],
-        "geometry_type": ["point", "point", "line"],
-        "geometry_wkt": ["POINT (-71.4 41.8)", "POINT (-71.3 41.7)",
-                         "LINESTRING (-71.42 41.80, -71.36 41.80)"],
-        "centroid_lat": [41.8, 41.7, 41.80], "centroid_lon": [-71.4, -71.3, -71.39],
-        "voltage_kv": [None, None, 115.0], "capacity_mw": [100.0, 200.0, None],
-        "operator": ["A", "B", "C"],
-    })
+    registry = pd.DataFrame(
+        {
+            "asset_id": ["G1", "G2", "L1"],
+            "asset_type": ["generation", "generation", "transmission"],
+            "asset_subtype": ["power_plant", "power_plant", "overhead_line"],
+            "geometry_type": ["point", "point", "line"],
+            "geometry_wkt": [
+                "POINT (-71.4 41.8)",
+                "POINT (-71.3 41.7)",
+                "LINESTRING (-71.42 41.80, -71.36 41.80)",
+            ],
+            "centroid_lat": [41.8, 41.7, 41.80],
+            "centroid_lon": [-71.4, -71.3, -71.39],
+            "voltage_kv": [None, None, 115.0],
+            "capacity_mw": [100.0, 200.0, None],
+            "operator": ["A", "B", "C"],
+        }
+    )
     rows = []
     for hz in ("wind", "ice"):
         for d in ("2020-12-01", "2020-12-02"):
             for a in ("G1", "G2", "L1"):
-                rows.append({"asset_id": a, "date": d, "hazard": hz,
-                             "outage_probability": 0.6, "derate_fraction": 0.1,
-                             "flow_reduction": 0.0})
+                rows.append(
+                    {
+                        "asset_id": a,
+                        "date": d,
+                        "hazard": hz,
+                        "outage_probability": 0.6,
+                        "derate_fraction": 0.1,
+                        "flow_reduction": 0.0,
+                    }
+                )
     impact = pd.DataFrame(rows)
-    market = impact.assign(capacity_mw=100.0, energy_at_risk_mwh=1.0,
-                           lmp_usd_mwh=40.0, dollar_risk=1000.0,
-                           reliability_score=0.5)
-    consequence = pd.DataFrame({
-        "date": ["2020-12-01", "2020-12-02"], "hazard": ["wind", "wind"],
-        "load_not_served_mw": [100.0, 50.0],
-    })
-    return {"registry": registry, "impact": impact, "market": market,
-            "consequence": consequence}
+    market = impact.assign(
+        capacity_mw=100.0, energy_at_risk_mwh=1.0, lmp_usd_mwh=40.0, dollar_risk=1000.0, reliability_score=0.5
+    )
+    consequence = pd.DataFrame(
+        {
+            "date": ["2020-12-01", "2020-12-02"],
+            "hazard": ["wind", "wind"],
+            "load_not_served_mw": [100.0, 50.0],
+        }
+    )
+    return {"registry": registry, "impact": impact, "market": market, "consequence": consequence}
 
 
 class TestDataLayer:
@@ -91,7 +107,7 @@ class TestSearch:
         assert list(m["dollar_risk"]) == sorted(m["dollar_risk"], reverse=True)
 
     def test_match_by_operator(self, frames):
-        m = D.search_assets(frames, "A")        # operator "A" on G1
+        m = D.search_assets(frames, "A")  # operator "A" on G1
         assert "G1" in set(m["asset_id"])
 
     def test_case_insensitive_subtype(self, frames):

@@ -20,8 +20,9 @@ class TestKernels:
         assert ec == pytest.approx(np.percentile(samples, 99) - samples.mean(), rel=1e-9)
 
     def test_tvar_ec_ge_var_ec(self, samples):
-        assert kernels.economic_capital(samples, 0.99, method="tvar") >= \
-            kernels.economic_capital(samples, 0.99, method="var")
+        assert kernels.economic_capital(samples, 0.99, method="tvar") >= kernels.economic_capital(
+            samples, 0.99, method="var"
+        )
 
     def test_capital_charge(self):
         assert kernels.capital_charge(1_000_000, 0.08) == pytest.approx(80_000)
@@ -37,8 +38,7 @@ class TestCapitalPipeline:
 
     def test_values_present_and_ordered(self, samples):
         v = CapitalPipeline().run(samples).values
-        for m in ("reserve_aal", "economic_capital_tvar",
-                  "solvency_capital_requirement", "risk_margin"):
+        for m in ("reserve_aal", "economic_capital_tvar", "solvency_capital_requirement", "risk_margin"):
             assert m in v
         # SCR at 99.5% exceeds economic capital at 99% (VaR basis)
         assert v["solvency_capital_requirement"] > v["economic_capital_var"]

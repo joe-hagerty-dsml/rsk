@@ -40,6 +40,16 @@ $$
 p(h) = \Pr(\text{failure} \mid H = h)
 $$
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/fragility-dark.svg">
+  <img alt="Two panels of lognormal fragility curves. On the left, three curves with medians at 0.35, 0.55 and 0.75 shift along the hazard axis. On the right, three curves with beta 0.25, 0.45 and 0.80 differ in steepness around a common median." src="figures/fragility-light.svg">
+</picture>
+
+The two parameters do different jobs: the median locates the curve along the
+hazard axis, beta controls how abruptly failure probability turns on. Published
+fragility curves are usually quoted in exactly these terms, which makes them
+directly reusable here.
+
 Three response forms are implemented:
 
 | Kernel | Form | Use |
@@ -119,6 +129,16 @@ marginal does. It is a modeling decision that should be stated, not buried.
 
 ---
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/exceedance-curve-dark.svg">
+  <img alt="Exceedance probability curves on a log scale for independent, Gaussian-copula and t-copula portfolios. All three begin together at low losses and separate in the tail, with the t copula furthest right." src="figures/exceedance-curve-light.svg">
+</picture>
+
+The marginals are identical in all three curves and the average annual loss is
+the same to within a fraction of a percent. Only the tail moves — which is the
+entire reason dependence is modeled at all, and the reason a result quoted
+without naming its copula is incomplete.
+
 ## 5. Risk metrics
 
 Over the simulated annual-loss sample $\{L^{(k)}\}_{k=1}^{K}$:
@@ -131,6 +151,16 @@ Over the simulated annual-loss sample $\{L^{(k)}\}_{k=1}^{K}$:
 | **PML** | probable maximum loss at a stated return period | planning and reinsurance |
 | **VaR$_\alpha$** | $\inf\{\ell : \Pr(L \le \ell) \ge \alpha\}$ | a quantile |
 | **TVaR$_\alpha$** | $\mathbb{E}[L \mid L > \mathrm{VaR}_\alpha]$ | the average of the bad tail |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/convergence-dark.svg">
+  <img alt="Two panels showing the average annual loss and the 99 percent TVaR against the number of simulated years, each with a 95 percent bootstrap interval. The AAL interval narrows quickly; the TVaR interval remains substantially wider at every sample size." src="figures/convergence-light.svg">
+</picture>
+
+Both estimates converge, but not at the same rate. The average annual loss is
+stable by a few thousand years; the 99% TVaR still carries a visibly wide
+interval at fifty thousand, because it rests on the worst 1% of them. Quoting a
+tail metric without its interval overstates what the simulation knows.
 
 ### 5.1 Why TVaR rather than VaR
 
@@ -171,6 +201,15 @@ portfolio measure — is why Euler is the standard choice; it is also the
 allocation consistent with RORAC optimization (Tasche). `euler_var_allocation`
 provides the VaR analogue, and `analytical_marginal_aal` gives the closed-form
 marginal for expected loss, which needs no simulation at all.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/allocation-dark.svg">
+  <img alt="Horizontal bars of the twelve largest contributions to 99 percent TVaR, each annotated with the asset's capacity and hazard index. A minority of assets accounts for most of the tail." src="figures/allocation-light.svg">
+</picture>
+
+Euler contributions for the same portfolio, sorted. A minority of assets carries
+most of the tail, and the annotations show why: contribution tracks the
+combination of capacity and hazard exposure, not either alone.
 
 **This is the number that drives decisions.** "Replace these 300 poles"
 follows from contributions, not from a portfolio total.

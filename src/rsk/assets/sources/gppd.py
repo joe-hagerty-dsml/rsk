@@ -118,26 +118,25 @@ class WRIGlobalPowerPlantReader(AssetSourceReader):
             if not within_bbox(lon, lat, bbox):
                 continue
             fuel = row.get("primary_fuel")
-            subtype = (
-                "bess" if isinstance(fuel, str) and fuel.lower() in _BESS_FUELS
-                else "power_plant"
-            )
+            subtype = "bess" if isinstance(fuel, str) and fuel.lower() in _BESS_FUELS else "power_plant"
             asset_type = "der" if subtype == "bess" else "generation"
             gppd_id = row.get("gppd_idnr") or row.get("name") or f"row{idx}"
-            records.append({
-                "asset_id": f"wri_gppd:{gppd_id}",
-                "domain": "power",
-                "asset_type": asset_type,
-                "asset_subtype": subtype,
-                "geometry_type": "point",
-                "geometry_wkt": f"POINT ({lon} {lat})",
-                "centroid_lat": lat,
-                "centroid_lon": lon,
-                "capacity_mw": _safe_float(row.get("capacity_mw")),
-                "fuel_type": fuel if isinstance(fuel, str) else None,
-                "operator": _str_or_none(row.get("owner")),
-                "attributes_json": dumps_attrs(row.to_dict()),
-            })
+            records.append(
+                {
+                    "asset_id": f"wri_gppd:{gppd_id}",
+                    "domain": "power",
+                    "asset_type": asset_type,
+                    "asset_subtype": subtype,
+                    "geometry_type": "point",
+                    "geometry_wkt": f"POINT ({lon} {lat})",
+                    "centroid_lat": lat,
+                    "centroid_lon": lon,
+                    "capacity_mw": _safe_float(row.get("capacity_mw")),
+                    "fuel_type": fuel if isinstance(fuel, str) else None,
+                    "operator": _str_or_none(row.get("owner")),
+                    "attributes_json": dumps_attrs(row.to_dict()),
+                }
+            )
         if not records:
             return empty_asset_frame()
         return pd.DataFrame.from_records(records)

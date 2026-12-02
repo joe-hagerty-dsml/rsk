@@ -23,11 +23,12 @@ class TestKernels:
     def test_return_period_loss_monotonic(self, samples):
         rps = np.array([2, 10, 100, 500], dtype=float)
         losses = kernels.return_period_loss(samples, rps)
-        assert np.all(np.diff(losses) > 0)   # longer RP → larger loss
+        assert np.all(np.diff(losses) > 0)  # longer RP → larger loss
 
     def test_pml_matches_quantile(self, samples):
         assert kernels.pml(samples, 250) == pytest.approx(
-            np.percentile(samples, 100 * (1 - 1 / 250)), rel=1e-9)
+            np.percentile(samples, 100 * (1 - 1 / 250)), rel=1e-9
+        )
 
     def test_var_le_tvar(self, samples):
         assert kernels.value_at_risk(samples, 0.99) <= kernels.tail_value_at_risk(samples, 0.99)
@@ -35,8 +36,8 @@ class TestKernels:
     def test_exceedance_curve_shape_and_monotonic(self, samples):
         losses, eps = kernels.exceedance_curve(samples, n_points=100)
         assert len(losses) == len(eps) == 100
-        assert np.all(np.diff(losses) <= 1e-6)      # loss descending
-        assert np.all(np.diff(eps) >= -1e-12)       # EP ascending
+        assert np.all(np.diff(losses) <= 1e-6)  # loss descending
+        assert np.all(np.diff(eps) >= -1e-12)  # EP ascending
 
     def test_empty(self):
         assert kernels.aal(np.zeros(0)) == 0.0

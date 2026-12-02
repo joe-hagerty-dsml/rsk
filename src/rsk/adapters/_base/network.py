@@ -77,9 +77,7 @@ def build_asset_network(
     capacity in the domain's units (MW for power, MMcf/d for gas — see
     ``meta['capacity_units']``). Demand is ``load_factor`` times total supply.
     """
-    supply_types, cap_col, default_cap, units = _DOMAIN_SUPPLY.get(
-        domain, _DOMAIN_SUPPLY["power"]
-    )
+    supply_types, cap_col, default_cap, units = _DOMAIN_SUPPLY.get(domain, _DOMAIN_SUPPLY["power"])
     if default_supply is not None:
         default_cap = default_supply
 

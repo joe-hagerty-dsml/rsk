@@ -12,22 +12,26 @@ from rsk.market.schemas import ECONOMIC_EXPOSURE_SCHEMA
 
 @pytest.fixture
 def registry():
-    return pd.DataFrame({
-        "asset_id": ["G1", "G2", "L1"],
-        "capacity_mw": [100.0, 200.0, None],
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["G1", "G2", "L1"],
+            "capacity_mw": [100.0, 200.0, None],
+        }
+    )
 
 
 @pytest.fixture
 def impact():
-    return pd.DataFrame({
-        "asset_id": ["G1", "G2", "L1"],
-        "date": ["2020-01-01"] * 3,
-        "hazard": ["wind"] * 3,
-        "outage_probability": [0.5, 0.0, 0.2],
-        "derate_fraction": [0.0, 0.5, 0.0],
-        "flow_reduction": [0.0] * 3,
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["G1", "G2", "L1"],
+            "date": ["2020-01-01"] * 3,
+            "hazard": ["wind"] * 3,
+            "outage_probability": [0.5, 0.0, 0.2],
+            "derate_fraction": [0.0, 0.5, 0.0],
+            "flow_reduction": [0.0] * 3,
+        }
+    )
 
 
 class TestMarketPipeline:
@@ -49,9 +53,15 @@ class TestMarketPipeline:
 
     def test_lmp_provider_overrides_price(self, impact, registry):
         lmp = pd.DataFrame({"date": ["2020-01-01"], "lmp_usd_mwh": [100.0]})
-        out = MarketExposurePipeline().run(
-            impact, registry, lmp_provider=FrameLMPProvider(lmp),
-        ).set_index("asset_id")
+        out = (
+            MarketExposurePipeline()
+            .run(
+                impact,
+                registry,
+                lmp_provider=FrameLMPProvider(lmp),
+            )
+            .set_index("asset_id")
+        )
         assert out.loc["G1", "dollar_risk"] == pytest.approx(120000.0)
 
     def test_envelope_stamped(self, impact, registry):
@@ -61,10 +71,7 @@ class TestMarketPipeline:
         assert (out["hazard"] == "wind").all()
 
     def test_empty_returns_empty(self, registry):
-        empty = pd.DataFrame(
-            columns=["asset_id", "date", "hazard", "outage_probability",
-                     "derate_fraction"]
-        )
+        empty = pd.DataFrame(columns=["asset_id", "date", "hazard", "outage_probability", "derate_fraction"])
         out = MarketExposurePipeline().run(empty, registry)
         assert out.empty
         assert list(out.columns) == [f.name for f in ECONOMIC_EXPOSURE_SCHEMA.fields]

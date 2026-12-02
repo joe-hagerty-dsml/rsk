@@ -7,15 +7,20 @@ from numpy.typing import NDArray
 
 
 def simulate_lmp(
-    mean_usd_mwh: float, log_sigma: float, n_sims: int, rng: np.random.Generator,
+    mean_usd_mwh: float,
+    log_sigma: float,
+    n_sims: int,
+    rng: np.random.Generator,
 ) -> NDArray[np.float64]:
     """Mean-preserving lognormal annual-average LMP scenarios."""
-    mu = np.log(mean_usd_mwh) - 0.5 * log_sigma ** 2  # so E[LMP] = mean
+    mu = np.log(mean_usd_mwh) - 0.5 * log_sigma**2  # so E[LMP] = mean
     return rng.lognormal(mu, log_sigma, size=n_sims)
 
 
 def annual_revenue(
-    capacity_mw: float, capacity_factor: float, hours: float,
+    capacity_mw: float,
+    capacity_factor: float,
+    hours: float,
     lmp_samples: NDArray[np.float64],
 ) -> NDArray[np.float64]:
     """Annual energy revenue scenarios = capacity × CF × hours × LMP."""
@@ -23,7 +28,8 @@ def annual_revenue(
 
 
 def revenue_at_risk(
-    revenue_samples: NDArray[np.float64], alpha: float,
+    revenue_samples: NDArray[np.float64],
+    alpha: float,
 ) -> tuple[float, float, float]:
     """Return ``(expected_revenue, downside_revenue, revenue_at_risk)``.
 

@@ -11,16 +11,22 @@ from rsk.adapters._base.network import (
 
 
 def _registry():
-    return pd.DataFrame({
-        "asset_id": ["G1", "G2", "L1", "S1", "X1"],
-        "domain": ["power", "power", "power", "power", "gas"],
-        "asset_type": ["generation", "generation", "transmission",
-                       "transmission", "transmission"],
-        "asset_subtype": ["power_plant", "power_plant", "overhead_line",
-                          "substation", "pipeline_segment"],
-        "geometry_type": ["point", "point", "line", "point", "line"],
-        "capacity_mw": [100.0, None, None, None, None],
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["G1", "G2", "L1", "S1", "X1"],
+            "domain": ["power", "power", "power", "power", "gas"],
+            "asset_type": ["generation", "generation", "transmission", "transmission", "transmission"],
+            "asset_subtype": [
+                "power_plant",
+                "power_plant",
+                "overhead_line",
+                "substation",
+                "pipeline_segment",
+            ],
+            "geometry_type": ["point", "point", "line", "point", "line"],
+            "capacity_mw": [100.0, None, None, None, None],
+        }
+    )
 
 
 class TestBuildAssetNetwork:

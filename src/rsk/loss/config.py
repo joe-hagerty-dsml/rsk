@@ -70,23 +70,31 @@ class LossConfig(BaseModel):
     n_sims: int = Field(10_000, ge=100, description="Simulated years.")
     seed: int = Field(20260707, description="RNG seed for reproducibility.")
     lmp_usd_mwh: float = Field(
-        40.0, gt=0.0, description="Fallback energy price for lost-revenue severity.",
+        40.0,
+        gt=0.0,
+        description="Fallback energy price for lost-revenue severity.",
     )
     default_capacity_mw: float = Field(
-        30.0, gt=0.0, description="Capacity for assets lacking one (lines/substations).",
+        30.0,
+        gt=0.0,
+        description="Capacity for assets lacking one (lines/substations).",
     )
     frequency_cap_per_year: float = Field(
-        52.0, gt=0.0, description="Cap on an asset's annual event frequency.",
+        52.0,
+        gt=0.0,
+        description="Cap on an asset's annual event frequency.",
     )
     frequency_scale: float = Field(
-        1.0, ge=0.0,
+        1.0,
+        ge=0.0,
         description="Multiplier on the derived annual frequency (sensitivity knob).",
     )
     severity_cov: float = Field(
-        0.7, ge=0.0,
+        0.7,
+        ge=0.0,
         description="Secondary uncertainty: coefficient of variation of a per-event "
-                    "severity multiplier (mean 1, gamma). 0 disables. Fattens the tail "
-                    "the way real cat models do (uncertainty in loss given an event).",
+        "severity multiplier (mean 1, gamma). 0 disables. Fattens the tail "
+        "the way real cat models do (uncertainty in loss given an event).",
     )
     include_lost_revenue: bool = Field(True, description="Value lost energy at LMP.")
     include_repair_cost: bool = Field(True, description="Add direct repair cost.")
@@ -95,7 +103,7 @@ class LossConfig(BaseModel):
     hazard_overrides: dict[str, HazardSeverity] = Field(
         default_factory=_default_hazard_severity,
         description="Per-hazard restoration/repair overrides, keyed by hzrd "
-                    "hazard key. Hazards absent here use the global values.",
+        "hazard key. Hazards absent here use the global values.",
     )
     model_version: str = Field(MODEL_VERSION)
 

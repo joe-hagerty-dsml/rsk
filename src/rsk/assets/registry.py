@@ -55,12 +55,12 @@ def inherit_hazard(
         raise KeyError(f"gold is missing columns {missing}")
 
     joined = xref[["asset_id", cell_col, "weight"]].merge(
-        gold[cols], on=cell_col, how="inner",
+        gold[cols],
+        on=cell_col,
+        how="inner",
     )
     if joined.empty:
-        return pd.DataFrame(
-            columns=["asset_id", date_col, out_col, "coverage", "n_cells"]
-        )
+        return pd.DataFrame(columns=["asset_id", date_col, out_col, "coverage", "n_cells"])
 
     joined["_wx"] = joined["weight"] * joined[hazard_col]
     grouped = joined.groupby(["asset_id", date_col], as_index=False).agg(

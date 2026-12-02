@@ -19,20 +19,19 @@ class TestKernels:
     def test_bootstrap_ci_brackets_point(self):
         rng = np.random.default_rng(0)
         s = rng.lognormal(10, 1.0, 5_000)
-        lo, pt, hi = kernels.bootstrap_ci(s, lambda x: float(x.mean()),
-                                          n_boot=300, alpha=0.1, rng=rng)
+        lo, pt, hi = kernels.bootstrap_ci(s, lambda x: float(x.mean()), n_boot=300, alpha=0.1, rng=rng)
         assert lo <= pt <= hi
 
     def test_sobol_recovers_linear_ranking(self):
         # f = 3*x0 + 1*x1, x in [0,1] -> Var contributions 9:1 -> S0~0.9, S1~0.1
         def model(m):
             return 3.0 * m[:, 0] + 1.0 * m[:, 1]
+
         bounds = np.array([[0.0, 1.0], [0.0, 1.0]])
-        si, sti = kernels.sobol_indices(model, bounds, n_base=6000,
-                                        rng=np.random.default_rng(0))
-        assert si[0] > si[1]                       # x0 dominates
+        si, sti = kernels.sobol_indices(model, bounds, n_base=6000, rng=np.random.default_rng(0))
+        assert si[0] > si[1]  # x0 dominates
         assert si[0] == pytest.approx(0.9, abs=0.12)
-        assert sti[0] > sti[1]                     # total ranking agrees
+        assert sti[0] > sti[1]  # total ranking agrees
         # additive model: total ≈ first-order (no interactions), within noise
         assert sti[0] == pytest.approx(si[0], abs=0.12)
 
@@ -40,11 +39,12 @@ class TestKernels:
 @pytest.fixture
 def impact_registry():
     ids = [f"A{i}" for i in range(8)]
-    rows = [{"asset_id": a, "date": d, "hazard": "wind",
-             "outage_probability": 0.07, "derate_fraction": 0.1}
-            for a in ids for d in range(20)]
-    reg = pd.DataFrame({"asset_id": ids, "asset_type": ["generation"] * 8,
-                        "capacity_mw": [100.0] * 8})
+    rows = [
+        {"asset_id": a, "date": d, "hazard": "wind", "outage_probability": 0.07, "derate_fraction": 0.1}
+        for a in ids
+        for d in range(20)
+    ]
+    reg = pd.DataFrame({"asset_id": ids, "asset_type": ["generation"] * 8, "capacity_mw": [100.0] * 8})
     return pd.DataFrame(rows), reg
 
 

@@ -62,8 +62,12 @@ def simulate_events(
     if n == 0:
         return pd.DataFrame(columns=EVENT_COLUMNS)
     dur = rng.lognormal(np.log(duration_median_h), duration_beta, size=n)
-    mult = rng.gamma(1.0 / severity_cov ** 2, severity_cov ** 2, size=n) if severity_cov > 0 else 1.0
+    mult = rng.gamma(1.0 / severity_cov**2, severity_cov**2, size=n) if severity_cov > 0 else 1.0
     loss = capacity_mw * dur * lmp_usd_mwh * mult
-    return pd.DataFrame({
-        "asset_id": "portfolio", "loss_usd": loss, "outage_hours": dur,
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": "portfolio",
+            "loss_usd": loss,
+            "outage_hours": dur,
+        }
+    )

@@ -42,12 +42,16 @@ def cache(tmp_path):
     substations = {
         "type": "FeatureCollection",
         "features": [
-            {"type": "Feature",
-             "properties": {"ID": "s1", "MAX_VOLT": 345, "OWNER": "NatGrid"},
-             "geometry": {"type": "Point", "coordinates": [-71.40, 41.80]}},
-            {"type": "Feature",  # out of bbox -> filtered
-             "properties": {"ID": "s2", "MAX_VOLT": 115},
-             "geometry": {"type": "Point", "coordinates": [-99.0, 41.80]}},
+            {
+                "type": "Feature",
+                "properties": {"ID": "s1", "MAX_VOLT": 345, "OWNER": "NatGrid"},
+                "geometry": {"type": "Point", "coordinates": [-71.40, 41.80]},
+            },
+            {
+                "type": "Feature",  # out of bbox -> filtered
+                "properties": {"ID": "s2", "MAX_VOLT": 115},
+                "geometry": {"type": "Point", "coordinates": [-99.0, 41.80]},
+            },
         ],
     }
     (root / "hifld" / "substations.geojson").write_text(json.dumps(substations))
@@ -55,19 +59,26 @@ def cache(tmp_path):
     lines = {
         "type": "FeatureCollection",
         "features": [
-            {"type": "Feature",
-             "properties": {"ID": "l1", "VOLTAGE": 230},
-             "geometry": {"type": "LineString",
-                          "coordinates": [[-71.42, 41.80], [-71.38, 41.80]]}},
+            {
+                "type": "Feature",
+                "properties": {"ID": "l1", "VOLTAGE": 230},
+                "geometry": {"type": "LineString", "coordinates": [[-71.42, 41.80], [-71.38, 41.80]]},
+            },
         ],
     }
     (root / "hifld" / "transmission_lines.geojson").write_text(json.dumps(lines))
 
-    gppd = pd.DataFrame({
-        "gppd_idnr": ["G1"], "name": ["Plant1"], "capacity_mw": [120.0],
-        "latitude": [41.7], "longitude": [-71.3],
-        "primary_fuel": ["Gas"], "owner": ["Util"],
-    })
+    gppd = pd.DataFrame(
+        {
+            "gppd_idnr": ["G1"],
+            "name": ["Plant1"],
+            "capacity_mw": [120.0],
+            "latitude": [41.7],
+            "longitude": [-71.3],
+            "primary_fuel": ["Gas"],
+            "owner": ["Util"],
+        }
+    )
     gppd.to_csv(root / "wri_gppd" / "global_power_plant_database.csv", index=False)
 
     return SourceCache(root=root)
@@ -104,7 +115,8 @@ class TestHIFLDReader:
         # the bad scheme raises in requests before any network call.
         empty_cache = SourceCache(root=tmp_path / "empty")
         reader = HIFLDReader(
-            cache=empty_cache, download=True,
+            cache=empty_cache,
+            download=True,
             services={"transmission_lines": "not-a-valid-url"},
         )
         frame = reader.read(RI)
@@ -130,7 +142,9 @@ class TestGPPDReader:
         # Empty cache + invalid URL -> _download fails -> empty frame, no crash.
         empty_cache = SourceCache(root=tmp_path / "empty")
         reader = WRIGlobalPowerPlantReader(
-            cache=empty_cache, download=True, url="not-a-valid-url",
+            cache=empty_cache,
+            download=True,
+            url="not-a-valid-url",
         )
         frame = reader.read(RI)
         assert frame.empty
@@ -139,7 +153,8 @@ class TestGPPDReader:
 class TestAssetRegistryPipeline:
     def test_end_to_end(self, cache):
         config = AssetRegistryConfig(
-            h3_resolution=9, sources=SourceFlags(hifld=True, wri_gppd=True),
+            h3_resolution=9,
+            sources=SourceFlags(hifld=True, wri_gppd=True),
         )
         tables = AssetRegistryPipeline(config).run(bbox=RI, cache=cache)
         registry = tables["asset_registry"]

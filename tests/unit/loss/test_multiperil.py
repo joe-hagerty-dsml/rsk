@@ -21,20 +21,24 @@ from rsk.loss.pipeline import LossPipeline
 
 @pytest.fixture
 def registry():
-    return pd.DataFrame({
-        "asset_id": ["A", "B"],
-        "asset_type": ["transmission", "generation"],
-        "capacity_mw": [50.0, 200.0],
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": ["A", "B"],
+            "asset_type": ["transmission", "generation"],
+            "capacity_mw": [50.0, 200.0],
+        }
+    )
 
 
 def _impact(hazard: str, outage: float, assets=("A", "B")) -> pd.DataFrame:
-    return pd.DataFrame({
-        "asset_id": list(assets),
-        "date": "2024-04-01",
-        "hazard": hazard,
-        "outage_probability": outage,
-    })
+    return pd.DataFrame(
+        {
+            "asset_id": list(assets),
+            "date": "2024-04-01",
+            "hazard": hazard,
+            "outage_probability": outage,
+        }
+    )
 
 
 class TestPerHazardSeverityResolution:
@@ -103,10 +107,13 @@ class TestMultiPerilAggregation:
 
     def test_assets_exposed_to_different_perils_are_both_counted(self, registry):
         """A frame where each asset sees a different hazard loses nobody."""
-        impact = pd.concat([
-            _impact("wind", 0.05, assets=("A",)),
-            _impact("flood", 0.05, assets=("B",)),
-        ], ignore_index=True)
+        impact = pd.concat(
+            [
+                _impact("wind", 0.05, assets=("A",)),
+                _impact("flood", 0.05, assets=("B",)),
+            ],
+            ignore_index=True,
+        )
         result = LossPipeline(LossConfig(n_sims=1000, seed=3)).run(impact, registry)
         assert set(result.asset_loss["asset_id"]) == {"A", "B"}
         assert (result.asset_loss["expected_frequency"] > 0).all()
@@ -115,7 +122,8 @@ class TestMultiPerilAggregation:
         """Summing many perils cannot exceed the configured annual cap."""
         cfg = LossConfig(n_sims=200, seed=5, frequency_cap_per_year=10.0)
         many = pd.concat(
-            [_impact(f"h{i}", 0.9) for i in range(20)], ignore_index=True,
+            [_impact(f"h{i}", 0.9) for i in range(20)],
+            ignore_index=True,
         )
         result = LossPipeline(cfg).run(many, registry)
         assert (result.asset_loss["expected_frequency"] <= 10.0 + 1e-9).all()
@@ -129,7 +137,9 @@ class TestMultiPerilAggregation:
         )
         assert result.asset_samples.shape == (256, 2)
         np.testing.assert_allclose(
-            result.portfolio_samples, result.asset_samples.sum(axis=1), rtol=1e-12,
+            result.portfolio_samples,
+            result.asset_samples.sum(axis=1),
+            rtol=1e-12,
         )
 
     def test_single_peril_frame_without_hazard_column_still_works(self, registry):

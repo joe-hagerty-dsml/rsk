@@ -64,6 +64,6 @@ def sobol_indices(
         ab = a.copy()
         ab[:, i] = b[:, i]
         y_abi = model(_scale(ab))
-        si[i] = np.mean(yb * (y_abi - ya)) / var           # first-order (Sobol 2007)
-        sti[i] = 0.5 * np.mean((ya - y_abi) ** 2) / var    # total (Jansen 1999)
+        si[i] = np.mean(yb * (y_abi - ya)) / var  # first-order (Sobol 2007)
+        sti[i] = 0.5 * np.mean((ya - y_abi) ** 2) / var  # total (Jansen 1999)
     return np.clip(si, 0.0, 1.0), np.clip(sti, 0.0, 1.0)

@@ -45,12 +45,7 @@ class FrameLMPProvider:
         lmp_col: str = "lmp_usd_mwh",
         default_usd_mwh: float = 40.0,
     ) -> None:
-        self._lookup = (
-            frame[[date_col, lmp_col]]
-            .dropna()
-            .set_index(date_col)[lmp_col]
-            .to_dict()
-        )
+        self._lookup = frame[[date_col, lmp_col]].dropna().set_index(date_col)[lmp_col].to_dict()
         self.default = float(default_usd_mwh)
 
     def daily_lmp(self, dates: pd.Series) -> np.ndarray:

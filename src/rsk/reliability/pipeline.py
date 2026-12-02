@@ -53,8 +53,11 @@ class ReliabilityPipeline:
             if c not in df:
                 df[c] = None
         daily = stamp_envelope(
-            df[keep], source="reliability", model_version=self.model_version,
-            config=cfg, run_id=run_id,
+            df[keep],
+            source="reliability",
+            model_version=self.model_version,
+            config=cfg,
+            run_id=run_id,
         )[_cols(DAILY_SCHEMA)]
 
         values = {
@@ -65,13 +68,16 @@ class ReliabilityPipeline:
         }
         summary = stamp_envelope(
             pd.DataFrame({"metric": list(values), "value": list(values.values())}),
-            source="reliability", model_version=self.model_version, config=cfg,
+            source="reliability",
+            model_version=self.model_version,
+            config=cfg,
             run_id=run_id,
         )[_cols(SUMMARY_SCHEMA)]
 
         logger.info(
             "reliability: %.0f MWh unserved, cost $%.0f",
-            values["total_unserved_mwh"], values["reliability_cost_usd"],
+            values["total_unserved_mwh"],
+            values["reliability_cost_usd"],
         )
         return ReliabilityResult(daily=daily, summary=summary, values=values)
 

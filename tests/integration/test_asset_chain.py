@@ -41,22 +41,35 @@ def cache(tmp_path):
     subs = {
         "type": "FeatureCollection",
         "features": [
-            {"type": "Feature",
-             "properties": {"ID": "s1", "MAX_VOLT": 345},
-             "geometry": {"type": "Point", "coordinates": [-71.40, 41.80]}},
-            {"type": "Feature",
-             "properties": {"ID": "l1", "VOLTAGE": 230},
-             "geometry": {"type": "LineString",
-                          "coordinates": [[-71.42, 41.80], [-71.36, 41.80]]}},
+            {
+                "type": "Feature",
+                "properties": {"ID": "s1", "MAX_VOLT": 345},
+                "geometry": {"type": "Point", "coordinates": [-71.40, 41.80]},
+            },
+            {
+                "type": "Feature",
+                "properties": {"ID": "l1", "VOLTAGE": 230},
+                "geometry": {"type": "LineString", "coordinates": [[-71.42, 41.80], [-71.36, 41.80]]},
+            },
         ],
     }
     # one point + one line layer
-    (root / "hifld" / "substations.geojson").write_text(json.dumps({
-        "type": "FeatureCollection", "features": subs["features"][:1],
-    }))
-    (root / "hifld" / "transmission_lines.geojson").write_text(json.dumps({
-        "type": "FeatureCollection", "features": subs["features"][1:],
-    }))
+    (root / "hifld" / "substations.geojson").write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": subs["features"][:1],
+            }
+        )
+    )
+    (root / "hifld" / "transmission_lines.geojson").write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": subs["features"][1:],
+            }
+        )
+    )
     return SourceCache(root=root)
 
 
@@ -73,11 +86,13 @@ def test_assets_inherit_hazard_index(cache):
     rows = []
     for d_i, date in enumerate(dates):
         for c_i, cell in enumerate(cells):
-            rows.append({
-                "h3_index_res9": cell,
-                "date": date,
-                "hazard_index": 0.1 * (c_i % 5) + 0.05 * d_i,
-            })
+            rows.append(
+                {
+                    "h3_index_res9": cell,
+                    "date": date,
+                    "hazard_index": 0.1 * (c_i % 5) + 0.05 * d_i,
+                }
+            )
     gold = pd.DataFrame(rows)
 
     asset_hazard = inherit_hazard(gold, xref, hazard_col="hazard_index")
@@ -94,20 +109,26 @@ def test_full_chain_registry_inherit_fragility(cache):
     from rsk.fragility.pipeline import FragilityPipeline
 
     tables = AssetRegistryPipeline(AssetRegistryConfig(h3_resolution=9)).run(
-        bbox=RI, cache=cache,
+        bbox=RI,
+        cache=cache,
     )
     registry, xref = tables["asset_registry"], tables["asset_h3_xref"]
 
     cells = sorted(xref["h3_index_res9"].unique())
     dates = pd.to_datetime(["2020-01-01", "2020-01-02"]).date
-    gold = pd.DataFrame([
-        {"h3_index_res9": cell, "date": date, "hazard_index": 0.7 + 0.05 * d_i}
-        for d_i, date in enumerate(dates)
-        for cell in cells
-    ])
+    gold = pd.DataFrame(
+        [
+            {"h3_index_res9": cell, "date": date, "hazard_index": 0.7 + 0.05 * d_i}
+            for d_i, date in enumerate(dates)
+            for cell in cells
+        ]
+    )
 
     asset_hazard = inherit_hazard(
-        gold, xref, hazard_col="hazard_index", out_col="asset_hazard_index",
+        gold,
+        xref,
+        hazard_col="hazard_index",
+        out_col="asset_hazard_index",
     )
     impact = FragilityPipeline().run(asset_hazard, registry, hazard="wind")
 

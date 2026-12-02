@@ -12,12 +12,16 @@ class CalibrationConfig(BaseModel):
 
     fit_frequency: bool = Field(True, description="Fit the annual event frequency scale.")
     fit_duration: bool = Field(
-        True, description="Fit the lognormal restoration duration (median, beta).",
+        True,
+        description="Fit the lognormal restoration duration (median, beta).",
     )
     fit_severity_cov: bool = Field(
-        True, description="Fit secondary uncertainty (CoV of per-event loss).",
+        True,
+        description="Fit secondary uncertainty (CoV of per-event loss).",
     )
     min_events: int = Field(
-        5, ge=1, description="Minimum observed events required to fit a parameter.",
+        5,
+        ge=1,
+        description="Minimum observed events required to fit a parameter.",
     )
     model_version: str = Field(MODEL_VERSION)

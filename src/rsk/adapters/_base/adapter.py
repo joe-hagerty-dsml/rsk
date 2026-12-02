@@ -50,7 +50,9 @@ class SimAdapter(ABC):
     # -- contract ----------------------------------------------------------
     @abstractmethod
     def build_network(
-        self, registry: pd.DataFrame, xref: pd.DataFrame | None = None,
+        self,
+        registry: pd.DataFrame,
+        xref: pd.DataFrame | None = None,
     ) -> AssetNetwork:
         """Build the sim model from the asset registry; return the AssetNetwork."""
 
@@ -116,9 +118,7 @@ class SimAdapter(ABC):
         df["hazard"] = hazard
         df["domain"] = self.domain
         df["solver"] = self.name
-        df["network_confidence"] = (
-            self.network.confidence if self.network is not None else None
-        )
+        df["network_confidence"] = self.network.confidence if self.network is not None else None
         df["canonical_crs"] = _CANONICAL_CRS
         df["source"] = self.name
         df["quality_flag"] = "ok"

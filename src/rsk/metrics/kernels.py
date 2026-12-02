@@ -17,7 +17,8 @@ def aal(samples: NDArray[np.float64]) -> float:
 
 
 def return_period_loss(
-    samples: NDArray[np.float64], return_periods: NDArray[np.float64],
+    samples: NDArray[np.float64],
+    return_periods: NDArray[np.float64],
 ) -> NDArray[np.float64]:
     """Loss at each return period T = the ``1 − 1/T`` quantile of the loss dist.
 
@@ -37,7 +38,8 @@ def pml(samples: NDArray[np.float64], return_period: float = 250.0) -> float:
 
 
 def exceedance_curve(
-    samples: NDArray[np.float64], n_points: int = 200,
+    samples: NDArray[np.float64],
+    n_points: int = 200,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """The full exceedance-probability curve.
 

@@ -19,7 +19,10 @@ def _tvar(samples: NDArray[np.float64], alpha: float) -> float:
 
 
 def economic_capital(
-    samples: NDArray[np.float64], alpha: float, *, method: str = "tvar",
+    samples: NDArray[np.float64],
+    alpha: float,
+    *,
+    method: str = "tvar",
 ) -> float:
     """Economic capital = risk measure at ``alpha`` minus expected loss (AAL).
 

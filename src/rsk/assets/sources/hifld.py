@@ -93,14 +93,11 @@ def _arcgis_fetch_geojson(service_url: str, bbox, dest: Path) -> Path | None:
                 logger.warning("hifld: stopping paging at %d features", offset)
                 break
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(json.dumps(
-            {"type": "FeatureCollection", "features": features}
-        ))
+        dest.write_text(json.dumps({"type": "FeatureCollection", "features": features}))
         logger.info("hifld: wrote %d features -> %s", len(features), dest)
         return dest
     except Exception as exc:  # pragma: no cover - network guard
-        logger.warning("hifld: fetch failed for %s (%s); skipping layer",
-                       service_url, exc)
+        logger.warning("hifld: fetch failed for %s (%s); skipping layer", service_url, exc)
         return None
 
 
@@ -122,27 +119,37 @@ class _LayerSpec:
 #: Supported HIFLD layers keyed by the slug used for file discovery.
 LAYER_SPECS: dict[str, _LayerSpec] = {
     "substations": _LayerSpec(
-        domain="power", asset_type="transmission", asset_subtype="substation",
+        domain="power",
+        asset_type="transmission",
+        asset_subtype="substation",
         geometry_type="point",
         voltage_fields=("MAX_VOLT", "VOLTAGE", "MAXVOLT"),
     ),
     "transmission_lines": _LayerSpec(
-        domain="power", asset_type="transmission", asset_subtype="overhead_line",
+        domain="power",
+        asset_type="transmission",
+        asset_subtype="overhead_line",
         geometry_type="line",
         voltage_fields=("VOLTAGE", "VOLT_CLASS", "MAX_VOLT"),
     ),
     "power_plants": _LayerSpec(
-        domain="power", asset_type="generation", asset_subtype="power_plant",
+        domain="power",
+        asset_type="generation",
+        asset_subtype="power_plant",
         geometry_type="point",
         capacity_mw_fields=("TOTAL_MW", "WINTER_CAP", "SUMMER_CAP", "MW"),
     ),
     "gas_pipelines": _LayerSpec(
-        domain="gas", asset_type="transmission", asset_subtype="pipeline_segment",
+        domain="gas",
+        asset_type="transmission",
+        asset_subtype="pipeline_segment",
         geometry_type="line",
         pressure_fields=("MAXPRESS", "PRESSURE", "MAOP"),
     ),
     "lng": _LayerSpec(
-        domain="gas", asset_type="lng", asset_subtype="lng_terminal",
+        domain="gas",
+        asset_type="lng",
+        asset_subtype="lng_terminal",
         geometry_type="point",
     ),
 }
@@ -223,27 +230,27 @@ class HIFLDReader(AssetSourceReader):
                 centroid = geom.centroid
                 if not within_bbox(centroid.x, centroid.y, bbox):
                     continue
-                props = {
-                    k: v for k, v in feat.items() if k != gdf.geometry.name
-                }
+                props = {k: v for k, v in feat.items() if k != gdf.geometry.name}
                 raw_id = _ci_get(props, spec.id_fields) or i
-                records.append({
-                    "asset_id": f"hifld:{layer}:{raw_id}",
-                    "domain": spec.domain,
-                    "asset_type": spec.asset_type,
-                    "asset_subtype": spec.asset_subtype,
-                    "geometry_type": spec.geometry_type,
-                    "geometry_wkt": geom.wkt,
-                    "centroid_lat": float(centroid.y),
-                    "centroid_lon": float(centroid.x),
-                    "voltage_kv": _to_float(_ci_get(props, spec.voltage_fields)),
-                    "pressure_class_psig": _to_float(_ci_get(props, spec.pressure_fields)),
-                    "capacity_mw": _to_float(_ci_get(props, spec.capacity_mw_fields)),
-                    "capacity_mmcfd": None,
-                    "fuel_type": _ci_get(props, spec.fuel_fields),
-                    "operator": _ci_get(props, spec.operator_fields),
-                    "attributes_json": dumps_attrs(props),
-                })
+                records.append(
+                    {
+                        "asset_id": f"hifld:{layer}:{raw_id}",
+                        "domain": spec.domain,
+                        "asset_type": spec.asset_type,
+                        "asset_subtype": spec.asset_subtype,
+                        "geometry_type": spec.geometry_type,
+                        "geometry_wkt": geom.wkt,
+                        "centroid_lat": float(centroid.y),
+                        "centroid_lon": float(centroid.x),
+                        "voltage_kv": _to_float(_ci_get(props, spec.voltage_fields)),
+                        "pressure_class_psig": _to_float(_ci_get(props, spec.pressure_fields)),
+                        "capacity_mw": _to_float(_ci_get(props, spec.capacity_mw_fields)),
+                        "capacity_mmcfd": None,
+                        "fuel_type": _ci_get(props, spec.fuel_fields),
+                        "operator": _ci_get(props, spec.operator_fields),
+                        "attributes_json": dumps_attrs(props),
+                    }
+                )
         if not records:
             return empty_asset_frame()
         return pd.DataFrame.from_records(records)

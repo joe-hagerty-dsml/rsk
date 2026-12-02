@@ -15,17 +15,30 @@ class TestAssetSchemaRegistration:
     def test_registry_has_entity_and_geometry_fields(self):
         names = [f.name for f in get_schema("assets", "asset_registry").fields]
         for col in (
-            "asset_id", "domain", "asset_type", "geometry_type", "geometry_wkt",
-            "centroid_lat", "centroid_lon", "voltage_kv", "pressure_class_psig",
-            "voltage_class", "attributes_json",
+            "asset_id",
+            "domain",
+            "asset_type",
+            "geometry_type",
+            "geometry_wkt",
+            "centroid_lat",
+            "centroid_lon",
+            "voltage_kv",
+            "pressure_class_psig",
+            "voltage_class",
+            "attributes_json",
         ):
             assert col in names
 
     def test_registry_has_metadata_envelope(self):
         names = [f.name for f in get_schema("assets", "asset_registry").fields]
         for col in (
-            "canonical_crs", "source", "quality_flag", "model_version",
-            "config_version", "run_id", "processing_timestamp",
+            "canonical_crs",
+            "source",
+            "quality_flag",
+            "model_version",
+            "config_version",
+            "run_id",
+            "processing_timestamp",
         ):
             assert col in names
 

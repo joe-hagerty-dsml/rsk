@@ -16,8 +16,12 @@ jobs:
       - name: Install ruff
         run: pip install ruff==0.17.6
       - name: Lint
-        run: ruff check src tests
+        run: ruff check src tests docs/figures
   # Tests require the hzrd hazard platform plus h3/plotly. Enable once hzrd
   # is published:
   #   pip install "hazard-platform @ git+https://github.com/joe-hagerty-dsml/hzrd.git"
   #   pytest -q
+      - name: Regenerate figures
+        run: |
+          pip install matplotlib
+          python docs/figures/make_figures.py

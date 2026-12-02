@@ -23,7 +23,7 @@ class MetricsResult:
 
     ep_curve: pd.DataFrame
     summary: pd.DataFrame
-    values: dict           # metric name -> value (for programmatic use)
+    values: dict  # metric name -> value (for programmatic use)
 
 
 def _cols(schema) -> list[str]:
@@ -49,14 +49,19 @@ class MetricsPipeline:
         rp_losses = kernels.return_period_loss(samples, rps)
         losses, eps = kernels.exceedance_curve(samples, n_points=cfg.ep_curve_points)
 
-        ep_curve = pd.DataFrame({
-            "loss_usd": losses,
-            "exceedance_prob": eps,
-            "return_period": np.where(eps > 0, 1.0 / eps, np.nan),
-        })
+        ep_curve = pd.DataFrame(
+            {
+                "loss_usd": losses,
+                "exceedance_prob": eps,
+                "return_period": np.where(eps > 0, 1.0 / eps, np.nan),
+            }
+        )
         ep_curve = stamp_envelope(
-            ep_curve, source="metrics", model_version=self.model_version,
-            config=cfg, run_id=run_id,
+            ep_curve,
+            source="metrics",
+            model_version=self.model_version,
+            config=cfg,
+            run_id=run_id,
         )[_cols(EP_CURVE_SCHEMA)]
 
         # headline summary
@@ -64,7 +69,8 @@ class MetricsPipeline:
         for rp, loss in zip(cfg.return_periods, rp_losses, strict=False):
             values[f"RP{int(rp)}_loss"] = float(loss)
         values[f"PML_{int(cfg.pml_return_period)}"] = kernels.pml(
-            samples, cfg.pml_return_period,
+            samples,
+            cfg.pml_return_period,
         )
         for a in cfg.var_alphas:
             values[f"VaR_{a:g}"] = kernels.value_at_risk(samples, a)
@@ -72,17 +78,20 @@ class MetricsPipeline:
         values["std"] = float(samples.std()) if samples.size else 0.0
         values["max"] = float(samples.max()) if samples.size else 0.0
 
-        summary = pd.DataFrame(
-            {"metric": list(values), "value_usd": list(values.values())}
-        )
+        summary = pd.DataFrame({"metric": list(values), "value_usd": list(values.values())})
         summary = stamp_envelope(
-            summary, source="metrics", model_version=self.model_version,
-            config=cfg, run_id=run_id,
+            summary,
+            source="metrics",
+            model_version=self.model_version,
+            config=cfg,
+            run_id=run_id,
         )[_cols(SUMMARY_SCHEMA)]
 
         logger.info(
             "metrics: AAL $%.0f, PML%d $%.0f, TVaR99 $%.0f",
-            values["AAL"], int(cfg.pml_return_period),
-            values[f"PML_{int(cfg.pml_return_period)}"], values.get("TVaR_0.99", 0.0),
+            values["AAL"],
+            int(cfg.pml_return_period),
+            values[f"PML_{int(cfg.pml_return_period)}"],
+            values.get("TVaR_0.99", 0.0),
         )
         return MetricsResult(ep_curve=ep_curve, summary=summary, values=values)

@@ -16,8 +16,14 @@ class TestMarketSchema:
     def test_fields(self):
         names = [f.name for f in get_schema("market", "economic_exposure").fields]
         for col in (
-            "asset_id", "date", "hazard", "capacity_mw", "energy_at_risk_mwh",
-            "lmp_usd_mwh", "dollar_risk", "reliability_score",
+            "asset_id",
+            "date",
+            "hazard",
+            "capacity_mw",
+            "energy_at_risk_mwh",
+            "lmp_usd_mwh",
+            "dollar_risk",
+            "reliability_score",
         ):
             assert col in names
 

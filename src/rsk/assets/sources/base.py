@@ -63,7 +63,8 @@ def dumps_attrs(properties: dict) -> str:
     """Serialize source-specific properties to a compact JSON string."""
     return json.dumps(
         {k: v for k, v in properties.items() if v is not None},
-        sort_keys=True, default=str,
+        sort_keys=True,
+        default=str,
     )
 
 
@@ -101,7 +102,4 @@ class AssetSourceReader(ABC):
 
 def within_bbox(lon: float, lat: float, bbox) -> bool:
     """True if ``(lon, lat)`` falls inside ``bbox``."""
-    return (
-        bbox.min_lon <= lon <= bbox.max_lon
-        and bbox.min_lat <= lat <= bbox.max_lat
-    )
+    return bbox.min_lon <= lon <= bbox.max_lon and bbox.min_lat <= lat <= bbox.max_lat
