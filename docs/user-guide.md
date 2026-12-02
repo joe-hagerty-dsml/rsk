@@ -37,11 +37,16 @@ one. Registries supported out of the box include HIFLD and GPPD.
 ```python
 from rsk.fragility import kernels as frag
 
-p_out = frag.outage_probability(hazard_index, params)
-derate = frag.derate_fraction(hazard_index, params)
-reduced = frag.flow_reduction(hazard_index, params)
-piece = frag.piecewise_response(hazard_index, breakpoints, values)
+p_out  = frag.outage_probability(hazard_index, median=0.55, beta=0.45)
+piece  = frag.piecewise_response(hazard_index, xs=[0.0, 0.4, 0.8, 1.0],
+                                                ys=[0.0, 0.05, 0.4, 0.9])
+derate = frag.derate_fraction(hazard_index, xs=[0.0, 0.5, 1.0], ys=[0.0, 0.1, 0.5])
 ```
+
+`outage_probability` is a lognormal fragility parameterised by its **median**
+(the index at which failure probability is 50%) and **beta** (log-standard
+deviation, the dispersion). This is the standard form in seismic and
+catastrophe fragility work, which makes published curves directly reusable.
 
 Use `piecewise_response` when the evidence is code thresholds or inspection
 practice. Forcing a smooth curve through three breakpoints adds precision that
@@ -54,16 +59,30 @@ is not in the data.
 ```python
 from rsk.loss import kernels as loss
 
-lam = loss.annual_event_frequency(hazard_series, fragility_params)
-annual = loss.simulate_annual_losses(
-    frequency=lam, severity_mu=13.0, severity_sigma=1.1, n_years=10_000, rng=rng
-)
+freq = loss.annual_event_frequency(p_out, days_per_year=365.0, cap=52.0)
+
+asset_losses = loss.simulate_annual_losses(
+    frequency=freq,                 # (n_assets,) events per year
+    capacity_mw=capacity_mw,
+    n_sims=20_000,
+    lmp_usd_mwh=lmp,
+    restoration_median_h=6.0,       # duration: lognormal, capped
+    restoration_beta=0.7,
+    restoration_max_h=72.0,
+    repair_fixed_usd=15_000.0,      # cost: fixed + per-MW
+    repair_per_mw_usd=9_000.0,
+    include_lost_revenue=True,      # the two consequence channels,
+    include_repair_cost=True,       # toggled independently
+    rng=rng,
+    severity_cov=0.3,               # extra severity dispersion
+)   # -> (n_sims, n_assets)
 ```
 
-Compound Poisson: Poisson event counts, lognormal severities, summed per year.
-Frequency is derived from the hazard series through fragility, so a severe
-year produces more events — the model responds to climate rather than to a
-long-run average.
+Severity is **constructed**, not assumed: restoration duration times capacity
+times price gives lost revenue, and the repair structure gives direct cost.
+The two channels toggle separately because they are often owned by different
+budgets, and `cap` bounds the frequency so a saturated hazard index cannot
+imply weekly failures.
 
 ---
 
@@ -72,13 +91,18 @@ long-run average.
 ```python
 from rsk.dependence import kernels as dep
 
-d = dep.haversine_km(lat1, lon1, lat2, lon2)
-rho = dep.spatial_correlation(d, length_scale_km=75.0)      # exp(-d/l)
-rho = dep.flat_correlation(n_assets, 0.3)                    # sanity check
+d    = dep.haversine_km(lat1, lon1, lat2, lon2)              # great-circle km
+corr = dep.spatial_correlation(lats, lons, length_km=75.0)   # (n, n) matrix
+corr = dep.flat_correlation(n_assets, 0.3)                   # constant-rho check
 
-joint = dep.gaussian_copula_reorder(marginals, rho)          # no tail dependence
-joint = dep.t_copula_reorder(marginals, rho, df=4)           # tail dependence
+joint = dep.gaussian_copula_reorder(asset_losses, corr, rng)
+joint = dep.t_copula_reorder(asset_losses, corr, rng, df=4.0)
 ```
+
+`spatial_correlation` takes coordinates and returns the matrix directly — it
+computes the distances itself. Measured on a 40-asset synthetic portfolio,
+moving from independence to a $t_4$ copula raised 99% TVaR by **19%**, with
+every marginal unchanged.
 
 Reordering preserves the marginals exactly and imposes only the dependence
 structure. State which copula you used when reporting a tail number: it is a
@@ -91,13 +115,16 @@ modelling choice with more influence on the result than most parameters.
 ```python
 from rsk.metrics import kernels as m
 
-m.aal(annual)                              # expected annual loss
-m.return_period_loss(annual, 100)          # 1-in-100 year loss
-m.pml(annual, return_period=250)
-m.value_at_risk(annual, 0.99)
-m.tail_value_at_risk(annual, 0.99)
-losses, probs = m.exceedance_curve(annual)
+m.aal(portfolio)
+m.return_period_loss(portfolio, np.array([10.0, 100.0, 250.0]))   # vectorised
+m.pml(portfolio, return_period=250.0)
+m.value_at_risk(portfolio, 0.99)
+m.tail_value_at_risk(portfolio, 0.99)
+losses, probs = m.exceedance_curve(portfolio, n_points=200)
 ```
+
+`return_period_loss` takes an **array** of return periods and returns one loss
+each, so a full table is one call.
 
 The exceedance curve is the honest summary — a single return-period number is
 one point on it, and which point you quote is a choice.
@@ -110,13 +137,22 @@ one point on it, and which point you quote is a choice.
 from rsk.capital import kernels as cap
 from rsk.allocation import kernels as alloc
 
-ec = cap.economic_capital(annual, alpha=0.99)        # TVaR - AAL
+ec = cap.economic_capital(portfolio, 0.99, method="tvar")   # or method="var"
 charge = cap.capital_charge(ec, cost_of_capital=0.08)
 
-contrib = alloc.euler_tvar_allocation(asset_losses, portfolio_losses, alpha=0.99)
-assert abs(contrib.sum() - m.tail_value_at_risk(portfolio_losses, 0.99)) < 1e-6
-marginal = alloc.analytical_marginal_aal(...)         # closed form, no simulation
+contrib = alloc.euler_tvar_allocation(asset_losses, alpha=0.99)   # (n_assets,)
+assert abs(contrib.sum() - m.tail_value_at_risk(portfolio, 0.99)) < 1e-6
+
+marginal = alloc.analytical_marginal_aal(                  # closed form, no simulation
+    frequency=freq, capacity_mw=capacity_mw, lmp_usd_mwh=lmp,
+    e_duration_h=6.0, repair_per_mw_usd=9_000.0,
+    include_lost_revenue=True, include_repair_cost=True,
+)   # -> dict of per-asset marginals
 ```
+
+The allocation takes the **per-asset sample matrix**, not separate asset and
+portfolio arguments — it sums the rows itself, which is what guarantees the
+contributions reconcile to the portfolio measure exactly.
 
 Euler contributions satisfy **full allocation** — they sum to the portfolio
 measure exactly, which is what makes them defensible in a capital argument.
@@ -128,9 +164,9 @@ measure exactly, which is what makes them defensible in a capital argument.
 ```python
 from rsk.uq import kernels as uq
 
-uq.mc_standard_error(annual)                  # is the simulation converged?
-uq.bootstrap_ci(annual, statistic=m.aal, alpha=0.05)
-first, total = uq.sobol_indices(model, bounds, n_samples=4096)
+uq.mc_standard_error(portfolio)
+lo, mid, hi = uq.bootstrap_ci(portfolio, m.aal, n_boot=500, alpha=0.05, rng=rng)
+first, total = uq.sobol_indices(model, bounds, n_base=4096, rng=rng)
 ```
 
 Report tail metrics with intervals. A 1-in-250 estimate from 10,000 simulated
@@ -147,9 +183,9 @@ through interaction — the thing one-at-a-time sensitivity analysis cannot see.
 ```python
 from rsk.calibration import kernels as cal
 
-lam = cal.fit_poisson_rate(observed_counts)
+lam       = cal.fit_poisson_rate(n_events=37, exposure_years=5.0)
 mu, sigma = cal.fit_lognormal(observed_severities)
-phi = cal.poisson_dispersion(observed_counts)      # >> 1 rejects Poisson
+phi       = cal.poisson_dispersion(observed_counts, rate=lam)   # >> 1 rejects Poisson
 ```
 
 If `poisson_dispersion` is far above 1, the counts are overdispersed —
@@ -162,15 +198,24 @@ distribution.
 ## 10. Reliability and market exposure
 
 ```python
-from rsk.reliability import kernels as rel
 from rsk.price_risk import kernels as pr
+from rsk.reliability import kernels as rel
 
-rel.unserved_energy_mwh(outage_hours, load_mw)
-rel.reliability_cost(unserved_mwh, voll=9_000.0)     # value of lost load
+unserved = rel.unserved_energy_mwh(load_not_served_mw=np.array([12.0, 30.0]), hours=4.0)
+rel.reliability_cost(unserved, voll_usd_mwh=9_000.0)
 
-lmp = pr.simulate_lmp(...)
-pr.revenue_at_risk(pr.annual_revenue(lmp, generation), alpha=0.95)
+lmp = pr.simulate_lmp(mean_usd_mwh=42.0, log_sigma=0.35, n_sims=20_000, rng=rng)
+revenue = pr.annual_revenue(capacity_mw=100.0, capacity_factor=0.38,
+                            hours=8760.0, lmp_samples=lmp)
+
+expected, downside, at_risk = pr.revenue_at_risk(revenue, 0.05)
+# $13,995,043 expected, $7,455,535 at the 5th percentile, $6,539,508 at risk
 ```
+
+> **`alpha` here is the downside quantile, not a confidence level.** Pass
+> `0.05` for a 5th-percentile downside. Passing `0.95` asks for the *upside*
+> scenario, the shortfall clamps at zero, and you get `at_risk = $0` with no
+> error — the one genuinely surprising signature in the library.
 
 Valuing unserved energy at the cost of lost load is what lets reliability
 enter an economic comparison at all; without it, reliability improvements have
@@ -199,3 +244,5 @@ Adapters are imported lazily, so the core package installs without
 | Poisson fit looks poor | Overdispersed, clustered events | Check `poisson_dispersion`; model clustering |
 | VaR lower than expected losses above it | VaR is blind beyond the quantile | Report TVaR |
 | Import error for `pandapower`/`dash` | Optional extras not installed | `pip install '.[sim-power]'` or `'.[dashboard]'` |
+| `revenue_at_risk` returns 0 | `alpha` is a downside quantile | Pass `0.05`, not `0.95` |
+| `ModuleNotFoundError: hazard_platform` | hzrd not installed | `pip install -e ../hzrd` first |

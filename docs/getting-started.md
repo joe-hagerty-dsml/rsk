@@ -50,27 +50,51 @@ understand the chain is to run it end to end on synthetic numbers:
 
 ```python
 import numpy as np
+from rsk.fragility import kernels as frag
 from rsk.loss import kernels as loss
-from rsk.metrics import kernels as metrics
-from rsk.capital import kernels as capital
+from rsk.metrics import kernels as m
+from rsk.capital import kernels as cap
 
 rng = np.random.default_rng(0)
+n_assets = 40
 
-# 10,000 simulated years of portfolio loss
-annual = loss.simulate_annual_losses(
-    frequency=2.5,                 # events per year
-    severity_mu=13.0,              # lognormal parameters, log-dollars
-    severity_sigma=1.1,
-    n_years=10_000,
+# hazard index -> outage probability (lognormal fragility: median, beta)
+hazard_index = rng.uniform(0.0, 1.0, n_assets)
+p_out = frag.outage_probability(hazard_index, median=0.55, beta=0.45)
+
+# outage probability -> annual event frequency
+freq = loss.annual_event_frequency(p_out, days_per_year=365.0, cap=52.0)
+
+# frequency + consequence -> simulated annual loss per asset
+asset_losses = loss.simulate_annual_losses(
+    frequency=freq,
+    capacity_mw=rng.uniform(5.0, 60.0, n_assets),
+    n_sims=20_000,
+    lmp_usd_mwh=np.full(n_assets, 45.0),
+    restoration_median_h=6.0,       # lognormal restoration duration
+    restoration_beta=0.7,
+    restoration_max_h=72.0,
+    repair_fixed_usd=15_000.0,      # consequence model
+    repair_per_mw_usd=9_000.0,
+    include_lost_revenue=True,
+    include_repair_cost=True,
     rng=rng,
+    severity_cov=0.3,
 )
 
-print(f"AAL              ${metrics.aal(annual):>14,.0f}")
-print(f"1-in-100 loss    ${metrics.return_period_loss(annual, 100):>14,.0f}")
-print(f"VaR  99%         ${metrics.value_at_risk(annual, 0.99):>14,.0f}")
-print(f"TVaR 99%         ${metrics.tail_value_at_risk(annual, 0.99):>14,.0f}")
-print(f"economic capital ${capital.economic_capital(annual, 0.99):>14,.0f}")
+portfolio = asset_losses.sum(axis=1)
+print(f"AAL              ${m.aal(portfolio):>14,.0f}")
+print(f"1-in-100 loss    ${m.return_period_loss(portfolio, np.array([100.0]))[0]:>14,.0f}")
+print(f"PML (1-in-250)   ${m.pml(portfolio, return_period=250.0):>14,.0f}")
+print(f"VaR  99%         ${m.value_at_risk(portfolio, 0.99):>14,.0f}")
+print(f"TVaR 99%         ${m.tail_value_at_risk(portfolio, 0.99):>14,.0f}")
+print(f"economic capital ${cap.economic_capital(portfolio, 0.99, method='tvar'):>14,.0f}")
 ```
+
+Note what the loss model asks for: capacity, price, a **restoration duration
+distribution** and a repair cost structure. Severity is not a free-floating
+lognormal — it is built from how long the asset is out and what it costs to
+put back, which is the form a utility can actually calibrate.
 
 **Read TVaR, not VaR.** VaR is a quantile and is blind to everything beyond
 it; it is also not coherent, so a portfolio can look riskier than the sum of
@@ -82,8 +106,11 @@ lenders and regulators ask for VaR.
 ```python
 from rsk.dependence import kernels as dep
 
-rho = dep.spatial_correlation(distances_km, length_scale_km=75.0)
-correlated = dep.t_copula_reorder(independent_losses, rho, df=4)
+corr = dep.spatial_correlation(lats, lons, length_km=75.0)      # exp(-d/l) matrix
+correlated = dep.t_copula_reorder(asset_losses, corr, rng, df=4.0)
+
+m.tail_value_at_risk(asset_losses.sum(axis=1), 0.99)   # $589,734,643  independent
+m.tail_value_at_risk(correlated.sum(axis=1), 0.99)     # $704,331,569  t-copula, +19%
 ```
 
 Assets in one corridor fail in the same storm. Treating them as independent
@@ -94,7 +121,10 @@ understates the tail, always. Moving from a Gaussian to a $t$ copula moves the
 
 ```python
 from rsk.allocation import kernels as alloc
-contributions = alloc.euler_tvar_allocation(asset_losses, portfolio_losses, alpha=0.99)
+
+contrib = alloc.euler_tvar_allocation(correlated, alpha=0.99)
+contrib.sum()        # $704,331,569 - exactly the portfolio TVaR
+contrib.argmax()     # the asset carrying the most tail risk
 ```
 
 Euler contributions sum exactly to the portfolio measure, so "replace these
