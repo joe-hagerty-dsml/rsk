@@ -39,6 +39,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# GPU-rendered geographic risk views. The Plotly maps need no extra.
+maps = ["plat>=0.1"]
 # Optional integrations below are imported lazily inside the functions that
 # need them, so the core package installs and imports without any of them.
 # Network simulators (L4c) — pandapower pins pandas<3, keep in a separate env.
