@@ -128,7 +128,7 @@ contrib.argmax()     # the asset carrying the most tail risk
 ```
 
 Euler contributions sum exactly to the portfolio measure, so "replace these
-300 poles" follows from the arithmetic rather than from judgement.
+300 poles" follows from the arithmetic rather than from judgment.
 
 ## Where to go next
 
@@ -137,4 +137,4 @@ Euler contributions sum exactly to the portfolio measure, so "replace these
 | Use the full API | [User guide](user-guide.md) |
 | Check the mathematics | [Mathematical reference](theory.md) |
 | Understand the hazard inputs | [`hzrd`](https://github.com/joe-hagerty-dsml/hzrd) |
-| Verify behaviour yourself | [User acceptance tests](uat.md) |
+| Verify behavior yourself | [User acceptance tests](uat.md) |

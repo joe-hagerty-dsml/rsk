@@ -5,7 +5,7 @@ The actuarial and probabilistic machinery in `rsk`, as implemented.
 `rsk` consumes hazard indices from
 [`hzrd`](https://github.com/joe-hagerty-dsml/hzrd) and turns them into
 asset-level risk, portfolio loss distributions, capital requirements and risk
-contributions. The chain is the standard catastrophe-modelling one, applied to
+contributions. The chain is the standard catastrophe-modeling one, applied to
 energy infrastructure rather than property.
 
 $$
@@ -45,7 +45,7 @@ Three response forms are implemented:
 | Kernel | Form | Use |
 |---|---|---|
 | `outage_probability` | monotone response in intensity | discrete failure |
-| `piecewise_response` | linear segments between breakpoints | engineering judgement, codes |
+| `piecewise_response` | linear segments between breakpoints | engineering judgment, codes |
 | `derate_fraction` | continuous capacity reduction in $[0,1]$ | thermal, flow-limited plant |
 | `flow_reduction` | network throughput impact | transfer-limited corridors |
 
@@ -115,7 +115,7 @@ rank-reordering simulated marginals to match a target copula
   $\nu$ makes joint extremes materially more likely.
 
 The choice between them moves the 1-in-250 loss far more than refining any
-marginal does. It is a modelling decision that should be stated, not buried.
+marginal does. It is a modeling decision that should be stated, not buried.
 
 ---
 
@@ -168,7 +168,7 @@ $$
 
 The **full allocation** property — contributions summing exactly to the
 portfolio measure — is why Euler is the standard choice; it is also the
-allocation consistent with RORAC optimisation (Tasche). `euler_var_allocation`
+allocation consistent with RORAC optimization (Tasche). `euler_var_allocation`
 provides the VaR analogue, and `analytical_marginal_aal` gives the closed-form
 marginal for expected loss, which needs no simulation at all.
 

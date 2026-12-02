@@ -15,7 +15,7 @@ hzrd indices ──> assets ──> fragility ──> loss ──> dependence �
 
 Each stage is a package exposing `kernels` (pure functions), `config` (typed
 parameters), `contracts` (data shapes) and `pipeline` (the driver). Work at
-the kernel level when analysing; use the pipelines when running a territory.
+the kernel level when analyzing; use the pipelines when running a territory.
 
 ---
 
@@ -43,7 +43,7 @@ piece  = frag.piecewise_response(hazard_index, xs=[0.0, 0.4, 0.8, 1.0],
 derate = frag.derate_fraction(hazard_index, xs=[0.0, 0.5, 1.0], ys=[0.0, 0.1, 0.5])
 ```
 
-`outage_probability` is a lognormal fragility parameterised by its **median**
+`outage_probability` is a lognormal fragility parameterized by its **median**
 (the index at which failure probability is 50%) and **beta** (log-standard
 deviation, the dispersion). This is the standard form in seismic and
 catastrophe fragility work, which makes published curves directly reusable.
@@ -106,7 +106,7 @@ every marginal unchanged.
 
 Reordering preserves the marginals exactly and imposes only the dependence
 structure. State which copula you used when reporting a tail number: it is a
-modelling choice with more influence on the result than most parameters.
+modeling choice with more influence on the result than most parameters.
 
 ---
 
@@ -116,7 +116,7 @@ modelling choice with more influence on the result than most parameters.
 from rsk.metrics import kernels as m
 
 m.aal(portfolio)
-m.return_period_loss(portfolio, np.array([10.0, 100.0, 250.0]))   # vectorised
+m.return_period_loss(portfolio, np.array([10.0, 100.0, 250.0]))   # vectorized
 m.pml(portfolio, return_period=250.0)
 m.value_at_risk(portfolio, 0.99)
 m.tail_value_at_risk(portfolio, 0.99)
