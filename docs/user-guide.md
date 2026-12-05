@@ -240,7 +240,7 @@ Adapters are imported lazily, so the core package installs without
 |---|---|---|
 | Tail looks implausibly thin | Assets treated as independent | Apply a copula; consider $t$ over Gaussian |
 | Contributions do not sum to the total | Not an Euler allocation | Use `euler_tvar_allocation` |
-| Return-period loss unstable between runs | Too few simulated years | Check `mc_standard_error`; raise `n_years` |
+| Return-period loss unstable between runs | Too few simulated years | Check `mc_standard_error`; raise `LossConfig.n_sims` |
 | Poisson fit looks poor | Overdispersed, clustered events | Check `poisson_dispersion`; model clustering |
 | VaR lower than expected losses above it | VaR is blind beyond the quantile | Report TVaR |
 | Import error for `pandapower`/`dash` | Optional extras not installed | `pip install '.[sim-power]'` or `'.[dashboard]'` |
