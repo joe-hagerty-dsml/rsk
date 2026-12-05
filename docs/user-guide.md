@@ -234,6 +234,40 @@ Adapters are imported lazily, so the core package installs without
 
 ---
 
+## 12. Maps
+
+Requires the `maps` extra (`pip install '.[maps]'`), which pulls in
+[`plat`](https://github.com/joe-hagerty-dsml/plat):
+
+```python
+from rsk.viz.plat_maps import contribution_map, hazard_exposure_map
+
+contribution_map(registry, contributions, alpha=0.99, top_n=200,
+                 save_path="contributions.html")
+
+hazard_exposure_map(hazard_cells, registry, value_col="hazard_index",
+                    contributions=contributions, save_path="exposure.html")
+```
+
+`contribution_map` takes the output of
+`allocation.kernels.euler_tvar_allocation`, which sums **exactly** to the
+portfolio measure — so the map is an exact decomposition of tail risk across
+assets rather than an indicative one. Marker area carries magnitude and the
+color ramp carries it a second time, because a size difference alone is hard
+to read across a sparse map.
+
+`hazard_exposure_map` is the join the two libraries exist to make: `hzrd`
+produces the hexes, `rsk` produces the consequence, and seeing them together
+is the only practical way to sanity-check a fragility assumption. **An asset
+carrying a large contribution in a low-hazard cell is either mis-snapped or
+genuinely fragile**, and that distinction is invisible in a table.
+
+Both return an unrendered `plat.Map`, so layers, palette and renderer can be
+changed before saving. `plat_available()` reports whether the extra is
+installed, for code that should degrade rather than raise.
+
+---
+
 ## Common pitfalls
 
 | Symptom | Cause | Fix |
@@ -246,3 +280,6 @@ Adapters are imported lazily, so the core package installs without
 | Import error for `pandapower`/`dash` | Optional extras not installed | `pip install '.[sim-power]'` or `'.[dashboard]'` |
 | `revenue_at_risk` returns 0 | `alpha` is a downside quantile | Pass `0.05`, not `0.95` |
 | `ModuleNotFoundError: hazard_platform` | hzrd not installed | `pip install -e ../hzrd` first |
+| Contribution map looks empty | Registry rows lack coordinates | Check `lat_col`/`lon_col`; assets without a position cannot be drawn |
+| A large contribution sits in a low-hazard cell | Mis-snapped asset, or genuinely fragile | `hazard_exposure_map` is what makes the two cases distinguishable |
+| `ImportError` from `rsk.viz.plat_maps` | Mapping extra not installed | `pip install '.[maps]'`, or gate on `plat_available()` |
