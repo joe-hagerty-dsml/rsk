@@ -22,6 +22,46 @@ class RestorationModel(BaseModel):
     max_hours: float = Field(720.0, gt=0.0, description="Cap on a single event's duration.")
 
 
+class MixingModel(BaseModel):
+    """Year-to-year variation in the frequency itself: a common shock.
+
+    A plain compound-Poisson model gives every simulated year the same
+    expected frequency and lets only the Poisson draw vary. That is a
+    strong assumption and usually a wrong one: a bad winter raises the
+    rate for *every* asset at once, which is where dependence between
+    assets - and between perils - actually comes from.
+
+    This mixes the rate with a mean-one random factor shared by all
+    assets and all perils in a run, so
+
+        N_a | G ~ Poisson(lambda_a * G),   E[G] = 1,   CV[G] = cv
+
+    which is a negative binomial marginally, with
+
+        E[N] = lambda,   Var[N] = lambda + cv^2 * lambda^2.
+
+    The mean is therefore untouched and only the spread and the
+    dependence move, which is what makes ``cv`` safe to turn up: it
+    cannot quietly change the expected loss.
+
+    ``cv = 0`` disables it and reproduces the independent-Poisson model
+    exactly. That is the default, because turning it on changes every
+    tail number a caller has already published, and a library should not
+    make that decision for them. It is still the wrong model for a
+    weather-driven portfolio, and a study that leaves it at zero is
+    assuming that no two assets ever have a bad year together.
+    """
+
+    cv: float = Field(
+        0.0,
+        ge=0.0,
+        le=5.0,
+        description="Coefficient of variation of the shared frequency "
+        "multiplier. 0 disables mixing. 0.2-0.5 is a typical range for a "
+        "weather-driven book.",
+    )
+
+
 class RepairCostModel(BaseModel):
     """Direct repair/crew cost per event: a fixed component + a per-MW component.
 
@@ -98,6 +138,10 @@ class LossConfig(BaseModel):
     )
     include_lost_revenue: bool = Field(True, description="Value lost energy at LMP.")
     include_repair_cost: bool = Field(True, description="Add direct repair cost.")
+    mixing: MixingModel = Field(
+        default_factory=MixingModel,
+        description="Shared year-to-year frequency shock; off by default.",
+    )
     restoration: RestorationModel = Field(default_factory=RestorationModel)
     repair: RepairCostModel = Field(default_factory=RepairCostModel)
     hazard_overrides: dict[str, HazardSeverity] = Field(

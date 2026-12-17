@@ -21,6 +21,27 @@ def annual_event_frequency(
     return np.clip(lam, 0.0, cap)
 
 
+def common_frequency_factor(
+    n_sims: int,
+    cv: float,
+    rng: np.random.Generator,
+) -> NDArray[np.float64] | None:
+    """A mean-one gamma multiplier per simulated year, shared by all assets.
+
+    Gamma because a gamma-mixed Poisson is a negative binomial, which is
+    the standard over-dispersed count model and has a closed-form
+    variance to test against: ``Var[N] = lambda + cv^2 * lambda^2``.
+
+    Returns ``None`` when ``cv`` is zero, so the caller can skip the
+    multiply entirely and reproduce the independent-Poisson path
+    bit-for-bit rather than approximately.
+    """
+    if cv <= 0.0:
+        return None
+    shape = 1.0 / (cv * cv)
+    return rng.gamma(shape, 1.0 / shape, size=n_sims)
+
+
 def simulate_annual_losses(
     frequency: NDArray[np.float64],
     capacity_mw: NDArray[np.float64],
@@ -36,6 +57,7 @@ def simulate_annual_losses(
     include_repair_cost: bool,
     rng: np.random.Generator,
     severity_cov: float = 0.0,
+    common_factor: NDArray[np.float64] | None = None,
 ) -> NDArray[np.float64]:
     """Compound-Poisson Monte Carlo of annual loss per asset.
 
@@ -44,6 +66,15 @@ def simulate_annual_losses(
     ``capacity·duration·LMP`` (lost revenue, duration ~ lognormal) plus a repair
     cost (``fixed + per_mw·capacity``). Returns an ``(n_sims, n_assets)`` matrix
     of annual losses (USD).
+
+    ``common_factor`` is an optional ``(n_sims,)`` mean-one multiplier on
+    the frequency, **shared by every asset** - a bad year is bad for all
+    of them. It is what makes assets dependent, and passing the same
+    array to several calls is what makes *perils* dependent. Without it
+    every asset's count is drawn independently, and a portfolio of a few
+    hundred assets then diversifies away almost all of its own
+    volatility, which is an artifact of the model rather than a property
+    of the weather.
 
     Vectorized per asset over sims + total events (segment-summed), so 10k sims ×
     hundreds of assets runs in well under a second.
@@ -56,8 +87,20 @@ def simulate_annual_losses(
     sigma = restoration_beta
     mu = np.log(restoration_median_h)
 
+    rate = None
+    if common_factor is not None:
+        rate = np.asarray(common_factor, dtype=np.float64)
+        if rate.shape != (n_sims,):
+            raise ValueError(
+                f"common_factor must be ({n_sims},), got {rate.shape}; it is one "
+                "multiplier per simulated year, shared by every asset"
+            )
+
     for a in range(n_assets):
-        counts = rng.poisson(freq[a], size=n_sims)  # events per sim-year
+        # The per-year rate, which is a scalar without mixing and a vector
+        # with it. numpy draws Poisson against either.
+        lam = freq[a] if rate is None else freq[a] * rate
+        counts = rng.poisson(lam, size=n_sims)  # events per sim-year
         total = int(counts.sum())
         if total == 0:
             continue

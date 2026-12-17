@@ -96,6 +96,19 @@ class LossPipeline:
         matrix = np.zeros((cfg.n_sims, len(asset_ids)), dtype=np.float64)
         frequency = np.zeros(len(asset_ids), dtype=np.float64)
 
+        # Drawn once, before the hazard loop, and from its own stream.
+        # Once, because a bad year has to be bad for every asset and every
+        # peril at the same time - drawing it per hazard would make the
+        # perils independent again, which is the failure this exists to
+        # fix. Its own stream, so that turning mixing on does not shift
+        # every other random draw in the run and make the comparison
+        # against a cv of zero unreadable.
+        common = kernels.common_frequency_factor(
+            cfg.n_sims,
+            cfg.mixing.cv,
+            np.random.default_rng((cfg.seed or 0) ^ 0x5F17),
+        )
+
         for hazard in hazards:
             sub = (
                 impact[impact["hazard"] == hazard]
@@ -127,6 +140,7 @@ class LossPipeline:
                 include_repair_cost=cfg.include_repair_cost,
                 rng=rng,
                 severity_cov=cfg.severity_cov,
+                common_factor=common,
             )
             matrix[:, cols] += peril
 
